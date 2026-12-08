@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>TierListMaker</title>
+<meta name="description" content="画像や名前のアイテムを指で動かして、S/A/B のランク表を作れるアプリ。">
+<meta name="theme-color" content="#f3f2f8">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="TierListMaker">
+<meta property="og:title" content="TierListMaker">
+<meta property="og:description" content="画像や名前のアイテムを指で動かして、S/A/B のランク表を作れるアプリ。">
+<meta property="og:url" content="https://arata-a3.github.io/TierListMaker/">
+<meta property="og:image" content="https://arata-a3.github.io/TierListMaker/og-image.png">
+<meta property="og:image:width" content="512">
+<meta property="og:image:height" content="512">
+<meta property="og:locale" content="ja_JP">
+<meta name="twitter:card" content="summary">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<script>try { const a = JSON.parse(localStorage.getItem('tierlistmaker_data') || '{}').settings.appearance; if (a === 'light' || a === 'dark') document.documentElement.dataset.theme = a; } catch (e) { }</script>
+<link rel="stylesheet" href="css/style.css?v=1.0">
+</head>
+<body>
+<div id="app">
+  <header class="topbar">
+    <button type="button" class="icon-btn" id="btn-lists" aria-label="ティア表の一覧"><span data-icon="menu"></span></button>
+    <button type="button" class="title-btn" id="btn-title"><span id="list-title">ティア表</span><span data-icon="pencil" class="title-pen"></span></button>
+    <button type="button" class="icon-btn" id="btn-undo" aria-label="元に戻す" title="元に戻す (Ctrl+Z)" disabled><span data-icon="undo"></span></button>
+    <button type="button" class="icon-btn" id="btn-export" aria-label="画像で保存"><span data-icon="image-down"></span></button>
+    <button type="button" class="icon-btn" id="btn-settings" aria-label="設定"><span data-icon="gear"></span></button>
+  </header>
+
+  <main id="board-scroll">
+    <div id="board"></div>
+    <button type="button" class="add-row-btn" id="btn-add-row"><span data-icon="plus"></span>行を足す</button>
+  </main>
+
+  <section id="tray" aria-label="未分類のアイテム">
+    <div class="tray-head">
+      <span class="tray-title">未分類<span class="tray-count" id="pool-count"></span></span>
+      <div class="tray-actions">
+        <button type="button" class="pill-btn" id="btn-add-image"><span data-icon="image-plus"></span>画像</button>
+        <button type="button" class="pill-btn" id="btn-add-text"><span data-icon="text-plus"></span>文字</button>
+      </div>
+    </div>
+    <div class="tray-scroll" id="tray-scroll">
+      <div class="items pool" id="pool" data-row="pool"></div>
+      <p class="pool-empty" id="pool-empty">「画像」か「文字」でアイテムを足して、上の行へ動かします。長く押してから動かします。</p>
+    </div>
+    <div class="tray-foot"><span id="version" class="version">v1.0</span></div>
+  </section>
+  <input type="file" id="file-images" accept="image/*" multiple hidden>
+  <input type="file" id="file-backup" accept=".json,application/json" hidden>
+</div>
+
+<div id="toast" popover="manual" role="status" aria-live="polite"></div>
+
+<!-- ティア表の一覧 -->
+<dialog id="dlg-lists" class="sheet">
+  <div class="dlg-head"><h2>ティア表の一覧</h2><button type="button" class="icon-btn dlg-close" aria-label="閉じる"><span data-icon="x"></span></button></div>
+  <div class="dlg-body">
+    <button type="button" class="wide-btn primary" id="btn-new-list"><span data-icon="plus"></span>新しいティア表</button>
+    <ul class="list-list" id="list-list"></ul>
+  </div>
+</dialog>
+
+<!-- 新しいティア表 -->
+<dialog id="dlg-new" class="sheet small">
+  <div class="dlg-head"><h2>新しいティア表</h2><button type="button" class="icon-btn dlg-close" aria-label="閉じる"><span data-icon="x"></span></button></div>
+  <div class="dlg-body">
+    <label class="field"><span>名前</span><input type="text" id="new-title" maxlength="60" placeholder="ティア表"></label>
+    <div class="field"><span>行の名前</span>
+      <div class="seg" id="new-preset">
+        <button type="button" data-preset="letters" aria-pressed="true">S / A / B …</button>
+        <button type="button" data-preset="numbers" aria-pressed="false">1 / 2 / 3 …</button>
+      </div>
+    </div>
+    <label class="field"><span>行の数</span>
+      <div class="stepper"><button type="button" class="icon-btn" id="new-rows-minus" aria-label="減らす"><span data-icon="minus"></span></button><output id="new-rows">5</output><button type="button" class="icon-btn" id="new-rows-plus" aria-label="増やす"><span data-icon="plus"></span></button></div>
+    </label>
+    <p class="preview-labels" id="new-preview"></p>
+    <button type="button" class="wide-btn primary" id="btn-new-create">作る</button>
+  </div>
+</dialog>
+
+<!-- 行の編集 -->
+<dialog id="dlg-row" class="sheet small">
+  <div class="dlg-head"><h2>行の編集</h2><button type="button" class="icon-btn dlg-close" aria-label="閉じる"><span data-icon="x"></span></button></div>
+  <div class="dlg-body">
+    <div class="row-edit-top">
+      <button type="button" class="swatch big" id="row-color" aria-label="行の色を変える"></button>
+      <label class="field grow"><span>名前</span><input type="text" id="row-label" maxlength="40"></label>
+    </div>
+    <div class="btn-grid">
+      <button type="button" class="tile-btn" id="row-up"><span data-icon="arrow-up"></span>上へ</button>
+      <button type="button" class="tile-btn" id="row-down"><span data-icon="arrow-down"></span>下へ</button>
+      <button type="button" class="tile-btn" id="row-add-above"><span data-icon="row-above"></span>上に行を足す</button>
+      <button type="button" class="tile-btn" id="row-add-below"><span data-icon="row-below"></span>下に行を足す</button>
+      <button type="button" class="tile-btn" id="row-clear"><span data-icon="inbox"></span>中身を未分類へ</button>
+      <button type="button" class="tile-btn danger" id="row-delete"><span data-icon="trash"></span>行を消す</button>
+    </div>
+  </div>
+</dialog>
+
+<!-- アイテムの編集 -->
+<dialog id="dlg-item" class="sheet small">
+  <div class="dlg-head"><h2>アイテムの編集</h2><button type="button" class="icon-btn dlg-close" aria-label="閉じる"><span data-icon="x"></span></button></div>
+  <div class="dlg-body">
+    <div class="item-edit-top">
+      <div class="item-preview" id="item-preview"></div>
+      <div class="item-edit-fields">
+        <label class="field"><span>名前</span><input type="text" id="item-name" maxlength="60" placeholder="名前なし"></label>
+        <div class="field"><span>色</span>
+          <div class="color-line"><button type="button" class="swatch" id="item-color" aria-label="アイテムの色を変える"></button><span class="muted" id="item-color-note"></span></div>
+        </div>
+      </div>
+    </div>
+    <div class="btn-row">
+      <button type="button" class="pill-btn" id="item-image"><span data-icon="image-plus"></span>画像を変える</button>
+      <button type="button" class="pill-btn" id="item-image-remove"><span data-icon="image-off"></span>画像を外す</button>
+    </div>
+    <div class="field"><span>動かす先</span><div class="move-chips" id="item-move"></div></div>
+    <div class="btn-row">
+      <button type="button" class="pill-btn" id="item-dup"><span data-icon="copy"></span>複製</button>
+      <button type="button" class="pill-btn danger" id="item-delete"><span data-icon="trash"></span>消す</button>
+    </div>
+  </div>
+  <input type="file" id="file-item-image" accept="image/*" hidden>
+</dialog>
+
+<!-- 文字のアイテムを足す -->
+<dialog id="dlg-text" class="sheet small">
+  <div class="dlg-head"><h2>文字のアイテムを足す</h2><button type="button" class="icon-btn dlg-close" aria-label="閉じる"><span data-icon="x"></span></button></div>
+  <div class="dlg-body">
+    <label class="field"><span>名前。1 行に 1 つずつ書くと、まとめて足せます</span><textarea id="text-names" rows="5" placeholder="りんご&#10;みかん&#10;ぶどう"></textarea></label>
+    <div class="field"><span>色</span>
+      <div class="color-line"><button type="button" class="swatch" id="text-color" aria-label="足すアイテムの色を選ぶ"></button><span class="muted" id="text-color-note">自動で色分けします</span></div>
+    </div>
+    <button type="button" class="wide-btn primary" id="btn-text-add">足す</button>
+  </div>
+</dialog>
+
+<!-- 名前を変える -->
+<dialog id="dlg-title" class="sheet small">
+  <div class="dlg-head"><h2>ティア表の名前</h2><button type="button" class="icon-btn dlg-close" aria-label="閉じる"><span data-icon="x"></span></button></div>
+  <div class="dlg-body">
+    <label class="field"><span>名前</span><input type="text" id="title-input" maxlength="60"></label>
+    <div class="field"><span>行の名前をそろえる</span>
+      <div class="seg" id="title-preset">
+        <button type="button" data-preset="letters">S / A / B …</button>
+        <button type="button" data-preset="numbers">1 / 2 / 3 …</button>
+      </div>
+    </div>
+    <div class="field"><span>行の色の組み合わせ</span><div class="palette-list" id="palette-list"></div></div>
+    <button type="button" class="wide-btn primary" id="btn-title-ok">決める</button>
+  </div>
+</dialog>
+
+<!-- 画像で保存 -->
+<dialog id="dlg-export" class="sheet">
+  <div class="dlg-head"><h2>画像で保存</h2><button type="button" class="icon-btn dlg-close" aria-label="閉じる"><span data-icon="x"></span></button></div>
+  <div class="dlg-body">
+    <label class="check"><input type="checkbox" id="export-pool">未分類のアイテムも入れる</label>
+    <div class="export-preview"><img id="export-img" alt="ティア表の画像"></div>
+    <div class="btn-row">
+      <button type="button" class="wide-btn primary" id="btn-export-save"><span data-icon="download"></span>保存</button>
+      <button type="button" class="wide-btn" id="btn-export-share"><span data-icon="share"></span>共有</button>
+    </div>
+    <p class="muted small-note" id="export-note"></p>
+  </div>
+</dialog>
+
+<!-- 設定 -->
+<dialog id="dlg-settings" class="sheet">
+  <div class="dlg-head"><h2>設定</h2><button type="button" class="icon-btn dlg-close" aria-label="閉じる"><span data-icon="x"></span></button></div>
+  <div class="dlg-body">
+    <div class="field"><span>画面の明るさ</span>
+      <div class="seg" id="set-appearance">
+        <button type="button" data-v="auto">端末に合わせる</button>
+        <button type="button" data-v="light">ライト</button>
+        <button type="button" data-v="dark">ダーク</button>
+      </div>
+    </div>
+    <div class="field"><span>アイテムの大きさ</span>
+      <div class="seg" id="set-size">
+        <button type="button" data-v="s">小</button>
+        <button type="button" data-v="m">中</button>
+        <button type="button" data-v="l">大</button>
+      </div>
+    </div>
+    <div class="field"><span>画像のアイテムの名前</span>
+      <div class="seg" id="set-names">
+        <button type="button" data-v="on">見せる</button>
+        <button type="button" data-v="off">隠す</button>
+      </div>
+    </div>
+    <div class="field"><span>データの書き出しと読み込み</span>
+      <p class="muted small-note">ティア表は自動でこの端末に保存されます。ブラウザのデータを消すときや、別の端末で続けるときは書き出してください。</p>
+      <div class="btn-row">
+        <button type="button" class="pill-btn" id="btn-backup-out"><span data-icon="download"></span>すべて書き出す</button>
+        <button type="button" class="pill-btn" id="btn-backup-in"><span data-icon="upload"></span>読み込む</button>
+      </div>
+    </div>
+  </div>
+</dialog>
+
+<!-- 確認 -->
+<dialog id="dlg-confirm" class="sheet small">
+  <div class="dlg-body">
+    <p id="confirm-text" class="confirm-text"></p>
+    <div class="btn-row end">
+      <button type="button" class="pill-btn" id="confirm-no">やめる</button>
+      <button type="button" class="pill-btn danger solid" id="confirm-yes">消す</button>
+    </div>
+  </div>
+</dialog>
+
+<!-- 色選び -->
+<dialog id="dlg-color" class="sheet small">
+  <div class="dlg-head"><h2 id="color-title">色</h2><button type="button" class="icon-btn dlg-close" aria-label="閉じる"><span data-icon="x"></span></button></div>
+  <div class="dlg-body">
+    <div class="cp-preview" id="cp-preview"></div>
+    <div class="cp-sec" id="cp-recent-sec"><h3>最近使った色</h3><div class="cp-swatches" id="cp-recent"></div></div>
+    <div class="cp-sec" id="cp-others-sec"><h3>ほかと同じ色</h3><div class="cp-others" id="cp-others"></div></div>
+    <div class="cp-sec"><h3>色の組み合わせの色</h3><div class="cp-swatches" id="cp-theme"></div></div>
+    <div class="cp-sec cp-adjust">
+      <h3>微調整</h3>
+      <div class="cd-item" data-ch="h"><div class="cd-top"><span>色合い</span><span class="cd-num"><button type="button" class="icon-btn mini" data-step="-1" aria-label="色合いを減らす"><span data-icon="minus"></span></button><input type="text" inputmode="numeric" class="cd-input" aria-label="色合い"><span class="cd-unit">°</span><button type="button" class="icon-btn mini" data-step="1" aria-label="色合いを増やす"><span data-icon="plus"></span></button></span></div><div class="cd-slider"><input type="range" min="0" max="359" step="1" aria-label="色合い"></div></div>
+      <div class="cd-item" data-ch="s"><div class="cd-top"><span>鮮やかさ</span><span class="cd-num"><button type="button" class="icon-btn mini" data-step="-1" aria-label="鮮やかさを減らす"><span data-icon="minus"></span></button><input type="text" inputmode="numeric" class="cd-input" aria-label="鮮やかさ"><span class="cd-unit">%</span><button type="button" class="icon-btn mini" data-step="1" aria-label="鮮やかさを増やす"><span data-icon="plus"></span></button></span></div><div class="cd-slider"><input type="range" min="0" max="100" step="1" aria-label="鮮やかさ"></div></div>
+      <div class="cd-item" data-ch="l"><div class="cd-top"><span>明るさ</span><span class="cd-num"><button type="button" class="icon-btn mini" data-step="-1" aria-label="明るさを減らす"><span data-icon="minus"></span></button><input type="text" inputmode="numeric" class="cd-input" aria-label="明るさ"><span class="cd-unit">%</span><button type="button" class="icon-btn mini" data-step="1" aria-label="明るさを増やす"><span data-icon="plus"></span></button></span></div><div class="cd-slider"><input type="range" min="0" max="100" step="1" aria-label="明るさ"></div></div>
+    </div>
+    <div class="btn-row">
+      <label class="pill-btn cp-native"><span data-icon="palette"></span>ほかの色<input type="color" id="cp-native"></label>
+      <button type="button" class="pill-btn" id="cp-revert"><span data-icon="undo"></span>開いたときの色</button>
+      <button type="button" class="pill-btn" id="cp-auto"><span data-icon="sparkle"></span>自動に戻す</button>
+    </div>
+  </div>
+</dialog>
+
+<div id="drag-ghost" aria-hidden="true"></div>
+
+<script src="js/version-history.js?v=1.0"></script>
+<script src="js/app.js?v=1.0"></script>
+</body>
+</html>
