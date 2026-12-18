@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<title>ティアリスト</title>
+<title>ティアメーカー</title>
 <meta name="description" content="画像や名前のアイテムを指で動かして、S/A/B のランク表を作れるアプリ。">
 <meta name="theme-color" content="#f3f2f8">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
@@ -11,7 +11,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="TierListMaker">
-<meta property="og:title" content="ティアリスト">
+<meta property="og:title" content="ティアメーカー">
 <meta property="og:description" content="画像や名前のアイテムを指で動かして、S/A/B のランク表を作れるアプリ。">
 <meta property="og:url" content="https://arata-a3.github.io/TierListMaker/">
 <meta property="og:image" content="https://arata-a3.github.io/TierListMaker/og-image.png">
@@ -21,7 +21,7 @@
 <meta name="twitter:card" content="summary">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <script>try { const a = JSON.parse(localStorage.getItem('tierlistmaker_data') || '{}').settings.appearance; if (a === 'light' || a === 'dark') document.documentElement.dataset.theme = a; } catch (e) { }</script>
-<link rel="stylesheet" href="css/style.css?v=1.1">
+<link rel="stylesheet" href="css/style.css?v=1.2">
 </head>
 <body>
 <div id="app">
@@ -50,7 +50,7 @@
       <div class="items pool" id="pool" data-row="pool"></div>
       <p class="pool-empty" id="pool-empty">「画像」か「文字」でアイテムを足して、上の行へ動かします。長く押してから動かします。</p>
     </div>
-    <div class="tray-foot"><span id="version" class="version">v1.1</span></div>
+    <div class="tray-foot"><span id="version" class="version">v1.2</span></div>
   </section>
   <input type="file" id="file-images" accept="image/*" multiple hidden>
   <input type="file" id="file-backup" accept=".json,application/json" hidden>
@@ -242,7 +242,7 @@
 
 <div id="drag-ghost" aria-hidden="true"></div>
 
-<script src="js/version-history.js?v=1.1"></script>
-<script src="js/app.js?v=1.1"></script>
+<script src="js/version-history.js?v=1.2"></script>
+<script src="js/app.js?v=1.2"></script>
 </body>
 </html>

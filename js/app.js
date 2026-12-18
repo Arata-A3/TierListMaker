@@ -2,7 +2,7 @@
 (function () {
     'use strict';
 
-    const APP_VERSION = '1.1';
+    const APP_VERSION = '1.2';
     const STORE_KEY = 'tierlistmaker_data';
     const SAVE_VERSION = 1;
     const DB_NAME = 'tierlistmaker';
@@ -340,7 +340,7 @@
     function render() {
         const list = cur();
         $('#list-title').textContent = list.title || 'ティア表';
-        document.title = 'ティアリスト';
+        document.title = 'ティアメーカー';
         board.textContent = '';
         list.rows.forEach((row, i) => {
             const tr = document.createElement('div');
