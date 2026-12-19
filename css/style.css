@@ -1,7 +1,11 @@
+@font-face { font-family: "Zen Maru Gothic"; src: url("../fonts/ZenMaruGothic-Medium.woff2") format("woff2"); font-weight: 100 600; font-display: swap; }
+@font-face { font-family: "Zen Maru Gothic"; src: url("../fonts/ZenMaruGothic-Bold.woff2") format("woff2"); font-weight: 700 900; font-display: swap; }
+
 :root {
     --bg: #f3f2f8;
     --panel: #ffffff;
     --panel2: #ebe9f3;
+    --card: #ffffff;
     --text: #22202c;
     --muted: #615d72;
     --line: #d9d6e4;
@@ -17,6 +21,7 @@
     --bg: #131219;
     --panel: #1e1d28;
     --panel2: #282736;
+    --card: #33313f;
     --text: #eeecf6;
     --muted: #a7a3ba;
     --line: #393748;
@@ -31,6 +36,7 @@
         --bg: #131219;
         --panel: #1e1d28;
         --panel2: #282736;
+        --card: #33313f;
         --text: #eeecf6;
         --muted: #a7a3ba;
         --line: #393748;
@@ -54,6 +60,7 @@ body {
     font-size: 15px;
     user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent;
 }
+body[data-font="round"] { font-family: "Zen Maru Gothic", system-ui, -apple-system, "Segoe UI", "Hiragino Sans", "Noto Sans JP", "Yu Gothic UI", sans-serif; }
 input, textarea { user-select: text; -webkit-user-select: text; font: inherit; }
 button { font: inherit; color: inherit; touch-action: manipulation; }
 
@@ -124,7 +131,9 @@ button { font: inherit; color: inherit; touch-action: manipulation; }
     text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
     background: rgba(15, 12, 25, .62); color: #fff;
 }
-.item.text { display: flex; align-items: center; justify-content: center; padding: 4px; }
+.item.text { display: flex; align-items: center; justify-content: center; padding: 4px; background: var(--col, var(--panel2)); color: var(--col-text, inherit); }
+body[data-item-style="strip"] .item.text.has-col { background: var(--card); color: var(--text); padding-left: 10px; box-shadow: inset 0 0 0 1px var(--line), 0 1px 2px rgba(0, 0, 0, .18); }
+body[data-item-style="strip"] .item.text.has-col::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 6px; background: var(--col); }
 .item.text .tname {
     font-size: 13px; font-weight: 700; line-height: 1.2; text-align: center; overflow: hidden; overflow-wrap: anywhere;
     display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical;
@@ -205,6 +214,7 @@ dialog.sheet::backdrop { background: rgba(10, 8, 20, .5); }
 .seg { display: flex; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
 .seg button { flex: 1; min-height: 40px; border: none; background: var(--panel); cursor: pointer; padding: 6px 8px; color: var(--text); }
 .seg button + button { border-left: 1px solid var(--line); }
+body[data-font="round"] .seg button { padding: 6px 4px; letter-spacing: -.03em; }
 .seg button[aria-pressed="true"] { background: var(--accent); color: var(--accent-text); font-weight: 700; }
 
 .stepper { display: flex; align-items: center; gap: 8px; color: var(--text); }

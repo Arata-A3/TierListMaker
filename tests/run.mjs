@@ -268,6 +268,32 @@ await test('画像にする', async () => {
     await click('#dlg-export .dlg-close');
 });
 
+await test('設定: 文字のアイテムの色（色の帯）とフォント（丸ゴシック）', async () => {
+    await click('#btn-settings'); await sleep(100);
+    await click('#set-item-style [data-v="strip"]');
+    await click('#set-font [data-v="round"]');
+    const r = await ev(`(() => { const el = document.querySelector('.item.text.has-col'); const cs = getComputedStyle(el); const b = getComputedStyle(el, '::before');
+        return [document.body.dataset.itemStyle, document.body.dataset.font, b.width, el.style.getPropertyValue('--col'), getComputedStyle(document.body).fontFamily]; })()`);
+    assert(r[0] === 'strip' && r[1] === 'round', 'dataset ' + r);
+    assert(r[2] === '6px' && r[3], 'strip ' + r);
+    assert(r[4].startsWith('"Zen Maru Gothic"'), 'font ' + r[4]);
+    await shot('07-strip-round');
+    await click('#dlg-settings .dlg-close');
+    const loaded = await ev("document.fonts.load('700 16px \"Zen Maru Gothic\"', 'あ').then(f => f.length)");
+    assert(loaded > 0, 'font not loaded');
+    await click('#btn-export');
+    for (let i = 0; i < 30; i++) { await sleep(100); if (await ev("!!document.querySelector('#export-img').naturalWidth")) break; }
+    assert(await ev("document.querySelector('#export-img').naturalWidth > 1000"), 'export');
+    await shot('08-export-strip');
+    await click('#dlg-export .dlg-close');
+    await open(false);
+    const r2 = await ev("[document.body.dataset.itemStyle, document.body.dataset.font]");
+    assert(r2[0] === 'strip' && r2[1] === 'round', 'not restored ' + r2);
+    await click('#btn-settings'); await sleep(100);
+    await click('#set-item-style [data-v="fill"]'); await click('#set-font [data-v="standard"]');
+    await click('#dlg-settings .dlg-close');
+});
+
 await test('ティア表をいくつも作り、切り替え・消す', async () => {
     await click('#btn-lists');
     await click('#btn-new-list');

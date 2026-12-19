@@ -2,7 +2,7 @@
 (function () {
     'use strict';
 
-    const APP_VERSION = '1.2';
+    const APP_VERSION = '1.3';
     const STORE_KEY = 'tierlistmaker_data';
     const SAVE_VERSION = 1;
     const DB_NAME = 'tierlistmaker';
@@ -127,7 +127,7 @@
     }
     function defaultData() {
         const l = makeList('ティア表', 'letters', 5);
-        return { saveVersion: SAVE_VERSION, currentId: l.id, lists: [l], settings: { appearance: 'auto', size: 'm', names: 'on' }, recentColors: [] };
+        return { saveVersion: SAVE_VERSION, currentId: l.id, lists: [l], settings: { appearance: 'auto', size: 'm', names: 'on', itemStyle: 'fill', font: 'standard' }, recentColors: [] };
     }
 
     let data = null;
@@ -176,6 +176,8 @@
                 appearance: ['auto', 'light', 'dark'].includes(s.appearance) ? s.appearance : 'auto',
                 size: ['s', 'm', 'l'].includes(s.size) ? s.size : 'm',
                 names: s.names === 'off' ? 'off' : 'on',
+                itemStyle: s.itemStyle === 'strip' ? 'strip' : 'fill',
+                font: s.font === 'round' ? 'round' : 'standard',
             };
             d.recentColors = (Array.isArray(p.recentColors) ? p.recentColors : []).map(normHex).filter((c, i, a) => c && a.indexOf(c) === i).slice(0, 8);
             d.currentId = d.lists.some((l) => l.id === p.currentId) ? p.currentId : d.lists[0].id;
@@ -326,9 +328,9 @@
             }
             if (item.color) { el.classList.add('colored'); el.style.setProperty('--ic', item.color); }
         } else {
-            el.classList.add('text');
-            el.style.background = col;
-            el.style.color = textColorFor(col);
+            el.classList.add('text', 'has-col');
+            el.style.setProperty('--col', col);
+            el.style.setProperty('--col-text', textColorFor(col));
             const n = document.createElement('span');
             n.className = 'tname'; n.textContent = item.name || '名前なし';
             if (!item.name) n.style.opacity = '.55';
@@ -835,15 +837,19 @@
         else document.documentElement.dataset.theme = s.appearance;
         document.body.dataset.size = s.size;
         document.body.dataset.names = s.names;
+        document.body.dataset.itemStyle = s.itemStyle;
+        document.body.dataset.font = s.font;
         const bg = getComputedStyle(document.body).getPropertyValue('--panel').trim();
         const meta = document.querySelector('meta[name="theme-color"]'); if (meta && bg) meta.content = bg;
         setSeg($('#set-appearance'), s.appearance);
         setSeg($('#set-size'), s.size);
         setSeg($('#set-names'), s.names);
+        setSeg($('#set-item-style'), s.itemStyle);
+        setSeg($('#set-font'), s.font);
     }
     if (mqDark.addEventListener) mqDark.addEventListener('change', applySettings);
     $('#btn-settings').addEventListener('click', () => openDialog($('#dlg-settings')));
-    [['#set-appearance', 'appearance'], ['#set-size', 'size'], ['#set-names', 'names']].forEach(([sel, key]) => {
+    [['#set-appearance', 'appearance'], ['#set-size', 'size'], ['#set-names', 'names'], ['#set-item-style', 'itemStyle'], ['#set-font', 'font']].forEach(([sel, key]) => {
         $(sel).addEventListener('click', (e) => {
             const b = e.target.closest('button'); if (!b) return;
             data.settings[key] = b.dataset.v; applySettings(); saveSoon();
@@ -1224,7 +1230,11 @@
         const list = cur();
         const S = 2, T = 88, G = 6, P = 6, LW = 108, COLS = 8;
         const FONT = getComputedStyle(document.body).fontFamily;
+        if (data.settings.font === 'round' && document.fonts) {
+            try { await Promise.all(['500 13px', '700 16px'].map((f) => document.fonts.load(f + ' "Zen Maru Gothic"', 'あA'))); } catch (e) { }
+        }
         const dark = lum(getComputedStyle(document.body).getPropertyValue('--bg').trim() || '#ffffff') < 100;
+        const STRIP = data.settings.itemStyle === 'strip', CARD = dark ? '#33313f' : '#ffffff';
         const BG = dark ? '#16151d' : '#ffffff', LINE = dark ? '#33313f' : '#dedbe8', FG = dark ? '#eeecf6' : '#22202c', CELL = dark ? '#1f1e29' : '#f6f5fa';
         const ids = imageIdsOf(list);
         const imgs = new Map();
@@ -1273,11 +1283,20 @@
                     }
                 } else {
                     const col = itemColor(list, it) || '#888888';
-                    ctx.fillStyle = col; ctx.fillRect(x, iy, T, T);
-                    ctx.fillStyle = textColorFor(col); ctx.textAlign = 'center';
+                    const sw = STRIP ? 8 : 0;
+                    if (STRIP) {
+                        ctx.fillStyle = LINE; ctx.fillRect(x, iy, T, T);
+                        ctx.fillStyle = CARD; ctx.fillRect(x + 1, iy + 1, T - 2, T - 2);
+                        ctx.fillStyle = col; ctx.fillRect(x, iy, sw, T);
+                        ctx.fillStyle = FG;
+                    } else {
+                        ctx.fillStyle = col; ctx.fillRect(x, iy, T, T);
+                        ctx.fillStyle = textColorFor(col);
+                    }
+                    ctx.textAlign = 'center';
                     ctx.font = '700 16px ' + FONT;
-                    const ls2 = wrapText(ctx, it.name || '', T - 10, 4);
-                    ls2.forEach((t, i) => ctx.fillText(t, x + T / 2, iy + T / 2 + (i - (ls2.length - 1) / 2) * 19));
+                    const ls2 = wrapText(ctx, it.name || '', T - 10 - sw, 4);
+                    ls2.forEach((t, i) => ctx.fillText(t, x + sw / 2 + T / 2, iy + T / 2 + (i - (ls2.length - 1) / 2) * 19));
                 }
                 ctx.restore();
                 if (it.img && it.color) { ctx.save(); rr(ctx, x + 1.5, iy + 1.5, T - 3, T - 3, 9); ctx.strokeStyle = it.color; ctx.lineWidth = 3; ctx.stroke(); ctx.restore(); }
