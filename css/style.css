@@ -289,10 +289,9 @@ body[data-font="round"] .seg button { padding: 6px 4px; letter-spacing: -.03em; 
 /* 色選び */
 .cp-slot button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
 .cp-slot button i { width: 16px; height: 16px; border-radius: 50%; border: 1px solid rgba(0, 0, 0, .2); }
-.cp-dirs { display: flex; gap: 4px; }
-.cp-dirs button { flex: 1; min-width: 0; height: 36px; display: grid; place-items: center; border: 1px solid var(--line); border-radius: 9px; background: var(--panel); color: var(--text); cursor: pointer; padding: 0; }
-.cp-dirs button .ic { width: 18px; height: 18px; }
-.cp-dirs button[aria-pressed="true"] { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
+.cp-dirs { display: flex; gap: 6px; }
+.cp-dirs button { flex: 1; min-width: 0; aspect-ratio: 1; max-height: 40px; border: 2px solid rgba(0, 0, 0, .12); border-radius: 9px; cursor: pointer; padding: 0; }
+.cp-dirs button[aria-pressed="true"] { outline: 3px solid var(--text); outline-offset: 1px; }
 .cp-preview { height: 54px; border-radius: 12px; border: 1px solid var(--line); background: var(--cur, #888); display: grid; place-items: center; font-weight: 700; font-size: 14px; }
 .cp-sec h3 { margin: 0 0 6px; font-size: 12px; color: var(--muted); font-weight: 600; }
 .cp-sec[hidden] { display: none; }

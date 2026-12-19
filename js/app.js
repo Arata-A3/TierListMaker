@@ -2,7 +2,7 @@
 (function () {
     'use strict';
 
-    const APP_VERSION = '1.6';
+    const APP_VERSION = '1.7';
     const STORE_KEY = 'tierlistmaker_data';
     const SAVE_VERSION = 1;
     const DB_NAME = 'tierlistmaker';
@@ -1043,7 +1043,11 @@
             b.querySelector('i').style.background = effAt(k) || 'transparent';
         });
         $('#cp-dir-sec').hidden = !grad;
-        $('#cp-dir').querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(Number(b.dataset.d) === cp.dir)));
+        $('#cp-dir').querySelectorAll('button').forEach((b) => {
+            const d = Number(b.dataset.d);
+            b.setAttribute('aria-pressed', String(d === cp.dir));
+            if (grad) b.style.background = paint(e0, cp.cur[1], d);
+        });
         const mk = (box, colors) => {
             box.textContent = '';
             colors.forEach((c) => {
@@ -1130,8 +1134,6 @@
         const b = document.createElement('button');
         b.type = 'button'; b.dataset.d = String(d);
         b.setAttribute('aria-label', ['上', '右上', '右', '右下', '下', '左下', '左', '左上'][DIRS.indexOf(d)] + 'へ');
-        b.innerHTML = icon('arrow-up');
-        b.firstChild.style.transform = 'rotate(' + d + 'deg)';
         dirBox.appendChild(b);
     });
     dirBox.addEventListener('click', (e) => {
