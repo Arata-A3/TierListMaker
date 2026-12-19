@@ -308,6 +308,9 @@ await test('フォルダから読み込む: ファイル名が名前に・画像
     assert(after === 0, 'still colored ' + after);
     await click('#set-img-color [data-v="auto"]');
     await click('#dlg-settings .dlg-close');
+    await ev("(() => { const l = __tlm.cur(); l.pool.slice(-4).forEach((id, k) => { const it = l.items[id]; it.color = '#ff4060'; it.color2 = '#2050ff'; it.gdir = [180, 90, 135, 0][k]; }); __tlm.render(); return true; })()");
+    const band = await ev("getComputedStyle(document.querySelector('#pool .item:last-child .name')).backgroundSize");
+    assert(band.includes('64px'), 'band size ' + band);
     await shot('04b-folder');
 });
 

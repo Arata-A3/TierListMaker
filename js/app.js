@@ -2,7 +2,7 @@
 (function () {
     'use strict';
 
-    const APP_VERSION = '1.7';
+    const APP_VERSION = '1.8';
     const STORE_KEY = 'tierlistmaker_data';
     const SAVE_VERSION = 1;
     const DB_NAME = 'tierlistmaker';
@@ -76,6 +76,15 @@
     const normDir = (d) => (DIRS.includes(d) ? d : DEFAULT_DIR);
     function paint(c1, c2, dir) { return c1 && c2 ? 'linear-gradient(' + normDir(dir) + 'deg, ' + c1 + ', ' + c2 + ')' : c1; }
     function inkFor(c1, c2) { return textColorFor(c1 && c2 ? mixHex(c1, c2) : c1); }
+    // グラデーションの、四角の中の (x, y)（0〜1）での色
+    function gradAt(c1, c2, dir, x, y) {
+        if (!c2) return c1;
+        const a = normDir(dir) * Math.PI / 180, vx = Math.sin(a), vy = -Math.cos(a);
+        const t = Math.max(0, Math.min(1, 0.5 + ((x - 0.5) * vx + (y - 0.5) * vy) / (Math.abs(vx) + Math.abs(vy))));
+        return '#' + [1, 3, 5].map((k) => Math.round(parseInt(c1.slice(k, k + 2), 16) * (1 - t) + parseInt(c2.slice(k, k + 2), 16) * t).toString(16).padStart(2, '0')).join('');
+    }
+    // 画像のアイテムの名前の帯（下の端）の文字の色
+    const bandInk = (c1, c2, dir) => textColorFor(gradAt(c1, c2, dir, 0.5, 0.92));
     function rowColor(list, i) { return list.rows[i].color || paletteOf(list)[i % paletteOf(list).length]; }
     function rowColor2(list, i) { return list.rows[i].color2 || null; }
     function rowDir(list, i) { return normDir(list.rows[i].gdir); }
@@ -385,7 +394,12 @@
             if (item.name) {
                 const n = document.createElement('span');
                 n.className = 'name'; n.textContent = item.name;
-                if (col) { n.style.background = paint(col, col2, item.gdir); n.style.color = inkFor(col, col2); }
+                if (col) {
+                    // 帯にもアイテム全体と同じグラデーションを掛け、その下の部分を見せる
+                    n.style.background = paint(col, col2, item.gdir);
+                    if (col2) { n.style.backgroundSize = '100% var(--tile)'; n.style.backgroundPosition = 'center bottom'; }
+                    n.style.color = bandInk(col, col2, item.gdir);
+                }
                 el.appendChild(n);
             }
             if (col) { el.classList.add('colored'); el.style.setProperty('--ic', paint(col, col2, item.gdir)); }
@@ -1439,7 +1453,7 @@
                     if (it.name && data.settings.names !== 'off') {
                         ctx.font = '600 13px ' + FONT; ctx.textAlign = 'center';
                         ctx.fillStyle = icol ? fillOf(ctx, x, iy, T, T, icol, icol2, it.gdir) : 'rgba(15,12,25,.62)'; ctx.fillRect(x, iy + T - 20, T, 20);
-                        ctx.fillStyle = icol ? inkFor(icol, icol2) : '#fff';
+                        ctx.fillStyle = icol ? bandInk(icol, icol2, it.gdir) : '#fff';
                         ctx.fillText(wrapText(ctx, it.name, T - 6, 1)[0], x + T / 2, iy + T - 10);
                     }
                 } else {

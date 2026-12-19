@@ -3,7 +3,7 @@
 スマホのブラウザでティア表（S/A/B/C… のランク表）を作れるウェブアプリ。GitHub Pages で公開する。
 
 - 公開先: https://arata-a3.github.io/TierListMaker/
-- 今の版: v1.7（変更の記録は `version.json`。画面右下の版を押すと一覧が開く）
+- 今の版: v1.8（変更の記録は `version.json`。画面右下の版を押すと一覧が開く）
 
 ## できること
 
