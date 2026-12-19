@@ -2,7 +2,7 @@
 // 小さな HTTP サーバーとヘッドレス Chrome（DevTools プロトコル）で、本物の入力を送って確かめる。
 import { spawn } from 'node:child_process';
 import { createServer } from 'node:http';
-import { readFileSync, mkdtempSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { readFileSync, copyFileSync, mkdtempSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, extname, resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -253,6 +253,33 @@ await test('画像を足す・開き直しても残る', async () => {
     const imgs = await ev("[...document.querySelectorAll('#pool .item img')].map(i => i.complete && i.naturalWidth)");
     assert(imgs.length === 2 && imgs.every((w) => w > 0 && w <= 400), 'imgs ' + imgs);
     await shot('04-images');
+});
+
+await test('フォルダから読み込む: ファイル名が名前に・画像から色が付く', async () => {
+    const before = (await state()).pool.length;
+    const doc = await send('DOM.getDocument');
+    const q = await send('DOM.querySelector', { nodeId: doc.result.root.nodeId, selector: '#file-folder' });
+    const folder = mkdtempSync(join(tmpdir(), 'tlm-folder-'));
+    for (const f of ['og-image.png', 'icon-192.png', 'manifest.webmanifest']) copyFileSync(join(ROOT, f), join(folder, f));
+    await send('DOM.setFileInputFiles', { nodeId: q.result.nodeId, files: [folder] });
+    for (let i = 0; i < 30; i++) { await sleep(100); if ((await state()).pool.length === before + 2) break; }
+    const s = await state();
+    assert(s.pool.length === before + 2, 'pool ' + before + '->' + s.pool.length + ' ' + JSON.stringify(s.pool.map((id) => s.items[id].name)));
+    const added = s.pool.slice(-2).map((id) => s.items[id]);
+    assert(added.map((it) => it.name).join(',') === 'icon-192,og-image', 'names ' + added.map((it) => it.name));
+    assert(added.every((it) => /^#[0-9a-f]{6}$/.test(it.ac)), 'ac ' + added.map((it) => it.ac));
+    const colored = await ev("[...document.querySelectorAll('#pool .item.colored')].length");
+    assert(colored >= 2, 'colored ' + colored);
+    const red = await ev("(() => { const c = document.createElement('canvas'); c.width = c.height = 20; const x = c.getContext('2d'); x.fillStyle = '#d02020'; x.fillRect(0, 0, 20, 20); x.fillStyle = '#ffffff'; x.fillRect(0, 0, 20, 6); return __tlm.imageColorOf(c); })()");
+    const rgb = [1, 3, 5].map((k) => parseInt(red.slice(k, k + 2), 16));
+    assert(rgb[0] > 150 && rgb[1] < 90 && rgb[2] < 90, 'red ' + red);
+    await click('#btn-settings'); await sleep(100);
+    await click('#set-img-color [data-v="none"]');
+    const after = await ev("[...document.querySelectorAll('#pool .item.colored')].length");
+    assert(after === 0, 'still colored ' + after);
+    await click('#set-img-color [data-v="auto"]');
+    await click('#dlg-settings .dlg-close');
+    await shot('04b-folder');
 });
 
 await test('画像にする', async () => {

@@ -2,7 +2,7 @@
 (function () {
     'use strict';
 
-    const APP_VERSION = '1.4';
+    const APP_VERSION = '1.5';
     const STORE_KEY = 'tierlistmaker_data';
     const SAVE_VERSION = 1;
     const DB_NAME = 'tierlistmaker';
@@ -36,6 +36,7 @@
         upload: '<path d="M12 21V9"/><path d="M7 14l5-5 5 5"/><path d="M5 3h14"/>',
         share: '<path d="M12 3v13"/><path d="M7 8l5-5 5 5"/><path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/>',
         palette: '<path d="M12 22a10 10 0 1 1 10-10c0 2.2-1.8 3.5-4 3.5h-2a2 2 0 0 0-1.5 3.3A2 2 0 0 1 12 22z"/><circle cx="7.5" cy="10.5" r="1"/><circle cx="10.5" cy="7" r="1"/><circle cx="15" cy="7.5" r="1"/>',
+        'folder-plus': '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M12 10v6M9 13h6"/>',
         sparkle: '<path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/>',
     };
     function icon(name) {
@@ -69,7 +70,7 @@
     function rowColor(list, i) { return list.rows[i].color || paletteOf(list)[i % paletteOf(list).length]; }
     function itemColor(list, item) {
         if (item.color) return item.color;
-        if (item.img) return null;
+        if (item.img) return data.settings.imgColor === 'auto' ? item.ac || null : null;
         const p = paletteOf(list);
         return p[(item.ai || 0) % p.length];
     }
@@ -127,7 +128,7 @@
     }
     function defaultData() {
         const l = makeList('ティア表', 'letters', 5);
-        return { saveVersion: SAVE_VERSION, currentId: l.id, lists: [l], settings: { appearance: 'auto', size: 'm', names: 'on', itemStyle: 'fill', font: 'standard' }, recentColors: [] };
+        return { saveVersion: SAVE_VERSION, currentId: l.id, lists: [l], settings: { appearance: 'auto', size: 'm', names: 'on', itemStyle: 'fill', font: 'standard', fileNames: 'on', imgColor: 'auto' }, recentColors: [] };
     }
 
     let data = null;
@@ -147,7 +148,7 @@
         Object.keys(items).forEach((id) => {
             const it = items[id];
             if (!it || typeof it !== 'object') return;
-            out.items[id] = { id, name: typeof it.name === 'string' ? it.name.slice(0, 60) : '', color: normHex(it.color), img: typeof it.img === 'string' ? it.img : null, ai: Number.isFinite(it.ai) ? it.ai : 0 };
+            out.items[id] = { id, name: typeof it.name === 'string' ? it.name.slice(0, 60) : '', color: normHex(it.color), img: typeof it.img === 'string' ? it.img : null, ac: normHex(it.ac), ai: Number.isFinite(it.ai) ? it.ai : 0 };
         });
         const seen = new Set();
         const keep = (arr) => (Array.isArray(arr) ? arr : []).filter((id) => out.items[id] && !seen.has(id) && seen.add(id));
@@ -178,6 +179,8 @@
                 names: s.names === 'off' ? 'off' : 'on',
                 itemStyle: s.itemStyle === 'strip' ? 'strip' : 'fill',
                 font: s.font === 'round' ? 'round' : 'standard',
+                fileNames: s.fileNames === 'off' ? 'off' : 'on',
+                imgColor: s.imgColor === 'none' ? 'none' : 'auto',
             };
             d.recentColors = (Array.isArray(p.recentColors) ? p.recentColors : []).map(normHex).filter((c, i, a) => c && a.indexOf(c) === i).slice(0, 8);
             d.currentId = d.lists.some((l) => l.id === p.currentId) ? p.currentId : d.lists[0].id;
@@ -268,8 +271,55 @@
             c.getContext('2d').drawImage(im, 0, 0, w, h);
             let blob = await canvasToBlob(c, 'image/webp', 0.86);
             if (!blob || blob.type !== 'image/webp') blob = await canvasToBlob(c, 'image/png');
-            return blob;
+            return { blob, ac: imageColorOf(c) };
         } finally { URL.revokeObjectURL(url); }
+    }
+    // 画像のおもな色。鮮やかな色が多い色合いを選び、枠に向く鮮やかさと明るさにそろえる。色が少ない画像は灰色
+    function imageColorOf(src) {
+        const N = 40;
+        const c = document.createElement('canvas'); c.width = N; c.height = N;
+        const ctx = c.getContext('2d', { willReadFrequently: true });
+        ctx.drawImage(src, 0, 0, N, N);
+        const px = ctx.getImageData(0, 0, N, N).data;
+        const bins = Array.from({ length: 24 }, () => ({ w: 0, r: 0, g: 0, b: 0 }));
+        let seen = 0, colored = 0, lsum = 0;
+        for (let i = 0; i < px.length; i += 4) {
+            if (px[i + 3] < 128) continue;
+            const r = px[i], g = px[i + 1], b = px[i + 2];
+            const hex = '#' + [r, g, b].map((x) => x.toString(16).padStart(2, '0')).join('');
+            const { h, s, l } = hexToHsl(hex);
+            seen++; lsum += l;
+            if (s < 25 || l < 12 || l > 92) continue;
+            colored++;
+            const w = (s / 100) * (1 - Math.abs(l - 50) / 60);
+            const bin = bins[Math.floor(h / 15) % 24];
+            bin.w += w; bin.r += r * w; bin.g += g * w; bin.b += b * w;
+        }
+        if (!seen) return null;
+        if (colored < seen * 0.08) return hslToHex(0, 0, Math.round(Math.max(35, Math.min(70, lsum / seen))));
+        let best = 0, bestW = -1;
+        bins.forEach((_, i) => { const w = bins[i].w + (bins[(i + 23) % 24].w + bins[(i + 1) % 24].w) * 0.5; if (w > bestW) { bestW = w; best = i; } });
+        const B = bins[best];
+        const hex = '#' + [B.r, B.g, B.b].map((x) => Math.round(x / B.w).toString(16).padStart(2, '0')).join('');
+        const f = hexToHsl(hex);
+        return hslToHex(Math.round(f.h) % 360, Math.round(Math.max(45, Math.min(90, f.s))), Math.round(Math.max(40, Math.min(62, f.l))));
+    }
+    // 自動の色をまだ持っていない画像のアイテム（前の版で足したもの）に色を付ける
+    async function fillImageColors() {
+        const done = new Map();
+        let changed = false;
+        for (const l of data.lists) {
+            for (const it of Object.values(l.items)) {
+                if (!it.img || it.ac) continue;
+                if (!done.has(it.img)) {
+                    let ac = null;
+                    try { const b = await ImageStore.get(it.img); if (b) { const u = URL.createObjectURL(b); try { ac = imageColorOf(await loadImageEl(u)); } finally { URL.revokeObjectURL(u); } } } catch (e) { }
+                    done.set(it.img, ac);
+                }
+                if (done.get(it.img)) { it.ac = done.get(it.img); changed = true; }
+            }
+        }
+        if (changed) { saveSoon(); render(); }
     }
 
     // ---------- 元に戻す ----------
@@ -323,10 +373,10 @@
             if (item.name) {
                 const n = document.createElement('span');
                 n.className = 'name'; n.textContent = item.name;
-                if (item.color) { n.style.background = item.color; n.style.color = textColorFor(item.color); }
+                if (col) { n.style.background = col; n.style.color = textColorFor(col); }
                 el.appendChild(n);
             }
-            if (item.color) { el.classList.add('colored'); el.style.setProperty('--ic', item.color); }
+            if (col) { el.classList.add('colored'); el.style.setProperty('--ic', col); }
         } else {
             el.classList.add('text', 'has-col');
             el.style.setProperty('--col', col);
@@ -541,7 +591,7 @@
         if (document.activeElement !== nameIn) nameIn.value = item.name;
         const col = itemColor(list, item);
         setSwatch($('#item-color'), col);
-        $('#item-color-note').textContent = item.color ? '' : (item.img ? '色なし' : '自動');
+        $('#item-color-note').textContent = item.color ? '' : (col ? '自動' : '色なし');
         $('#item-image').innerHTML = icon('image-plus') + (item.img ? '画像を変える' : '画像を付ける');
         $('#item-image-remove').hidden = !item.img;
         const where = whereIs(list, item.id);
@@ -571,7 +621,7 @@
         const list = cur(); const item = list.items[editItemId]; if (!item) return;
         openColorPicker({
             title: (item.name ? '「' + item.name + '」' : 'アイテム') + 'の色',
-            color: item.color, autoColor: item.img ? null : itemColor(list, { ...item, color: null }),
+            color: item.color, autoColor: itemColor(list, { ...item, color: null }),
             exclude: 'item:' + item.id,
             apply: (c) => { undoOnce('item-color-' + item.id); item.color = c; touched(); render(); fillItemDialog(); },
         });
@@ -581,11 +631,11 @@
         const f = e.target.files[0]; e.target.value = '';
         const item = cur().items[editItemId]; if (!f || !item) return;
         try {
-            const blob = await processImageFile(f);
+            const { blob, ac } = await processImageFile(f);
             const imgId = uid();
             await ImageStore.put(imgId, blob);
             pushUndo();
-            item.img = imgId;
+            item.img = imgId; item.ac = ac;
             touched(); render(); fillItemDialog();
         } catch (err) { console.error(err); toast('この画像は読み込めませんでした'); }
     });
@@ -617,28 +667,38 @@
 
     // ---------- アイテムを足す ----------
     function newItem(list, fields) {
-        const it = { id: uid(), name: '', color: null, img: null, ai: list.nextAi++, ...fields };
+        const it = { id: uid(), name: '', color: null, img: null, ac: null, ai: list.nextAi++, ...fields };
         list.items[it.id] = it;
         list.pool.push(it.id);
         return it;
     }
-    async function addImageFiles(files) {
-        const imgs = [...files].filter((f) => f.type.startsWith('image/'));
-        if (!imgs.length) return;
+    const IMAGE_EXT = /\.(png|jpe?g|gif|webp|bmp|avif|svg|heic|heif)$/i;
+    const isImageFile = (f) => (f.type ? f.type.startsWith('image/') : IMAGE_EXT.test(f.name));
+    const nameFromFile = (f) => f.name.replace(/\.[^.]+$/, '').trim().slice(0, 60);
+    // files: File の並び。opts.names: ファイル名を名前にするか。opts.sort: 場所とファイル名の順に並べる
+    async function addImageFiles(files, opts = {}) {
+        let imgs = [...files].filter(isImageFile);
+        if (!imgs.length) { if (opts.sort) toast('画像が見つかりませんでした'); return; }
+        if (opts.sort) {
+            const key = (f) => f.tlmPath || f.webkitRelativePath || f.name;
+            imgs.sort((a, b) => key(a).localeCompare(key(b), 'ja', { numeric: true }));
+        }
+        const useNames = opts.names !== false && data.settings.fileNames === 'on';
         const list = cur();
         let added = 0;
         const made = [];
         for (const f of imgs) {
+            if (imgs.length > 5 && made.length % 5 === 0) toast('画像を読み込み中 ' + made.length + ' / ' + imgs.length);
             try {
-                const blob = await processImageFile(f);
+                const { blob, ac } = await processImageFile(f);
                 const imgId = uid();
                 await ImageStore.put(imgId, blob);
-                made.push(imgId);
+                made.push({ img: imgId, ac, name: useNames ? nameFromFile(f) : '' });
             } catch (err) { console.error(err); }
         }
         if (made.length) {
             pushUndo();
-            made.forEach((imgId) => { newItem(list, { img: imgId }); added++; });
+            made.forEach((fields) => { newItem(list, fields); added++; });
             touched(); render();
             requestAnimationFrame(() => { const t = $('#tray-scroll'); t.scrollTop = t.scrollHeight; });
         }
@@ -650,14 +710,43 @@
     document.addEventListener('paste', (e) => {
         if (/^(INPUT|TEXTAREA)$/.test((e.target && e.target.tagName) || '') || document.querySelector('dialog[open]')) return;
         const files = [...(e.clipboardData ? e.clipboardData.files : [])];
-        if (files.length) { e.preventDefault(); addImageFiles(files); }
+        if (files.length) { e.preventDefault(); addImageFiles(files, { names: false }); }
     });
     window.addEventListener('dragover', (e) => { if (e.dataTransfer && [...e.dataTransfer.types].includes('Files')) e.preventDefault(); });
-    window.addEventListener('drop', (e) => {
+    window.addEventListener('drop', async (e) => {
         if (!e.dataTransfer || !e.dataTransfer.files.length) return;
         e.preventDefault();
-        addImageFiles(e.dataTransfer.files);
+        const entries = [...(e.dataTransfer.items || [])].filter((i) => i.kind === 'file' && i.webkitGetAsEntry).map((i) => i.webkitGetAsEntry()).filter(Boolean);
+        if (entries.some((en) => en.isDirectory)) addImageFiles(await filesFromEntries(entries), { sort: true });
+        else addImageFiles(e.dataTransfer.files);
     });
+    // ドロップされたフォルダの中身（下のフォルダも）を File の並びにする
+    async function filesFromEntries(entries) {
+        const out = [];
+        async function walk(en, path) {
+            try {
+                if (en.isFile) {
+                    const f = await new Promise((res, rej) => en.file(res, rej));
+                    f.tlmPath = path + f.name;
+                    out.push(f);
+                } else if (en.isDirectory) {
+                    const reader = en.createReader();
+                    for (;;) {
+                        const batch = await new Promise((res, rej) => reader.readEntries(res, rej));
+                        if (!batch.length) break;
+                        for (const c of batch) await walk(c, path + en.name + '/');
+                    }
+                }
+            } catch (err) { console.error(err); }
+        }
+        for (const en of entries) await walk(en, '');
+        return out;
+    }
+    const folderIn = $('#file-folder');
+    const isIOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    $('#btn-add-folder').hidden = !('webkitdirectory' in folderIn) || isIOS;
+    $('#btn-add-folder').addEventListener('click', () => folderIn.click());
+    folderIn.addEventListener('change', (e) => { const fs = [...e.target.files]; e.target.value = ''; addImageFiles(fs, { sort: true }); });
 
     let textColor = null;
     $('#btn-add-text').addEventListener('click', () => {
@@ -846,13 +935,16 @@
         setSeg($('#set-names'), s.names);
         setSeg($('#set-item-style'), s.itemStyle);
         setSeg($('#set-font'), s.font);
+        setSeg($('#set-file-names'), s.fileNames);
+        setSeg($('#set-img-color'), s.imgColor);
     }
     if (mqDark.addEventListener) mqDark.addEventListener('change', applySettings);
     $('#btn-settings').addEventListener('click', () => openDialog($('#dlg-settings')));
-    [['#set-appearance', 'appearance'], ['#set-size', 'size'], ['#set-names', 'names'], ['#set-item-style', 'itemStyle'], ['#set-font', 'font']].forEach(([sel, key]) => {
+    [['#set-appearance', 'appearance'], ['#set-size', 'size'], ['#set-names', 'names'], ['#set-item-style', 'itemStyle'], ['#set-font', 'font'], ['#set-file-names', 'fileNames'], ['#set-img-color', 'imgColor']].forEach(([sel, key]) => {
         $(sel).addEventListener('click', (e) => {
             const b = e.target.closest('button'); if (!b) return;
             data.settings[key] = b.dataset.v; applySettings(); saveSoon();
+            if (key === 'imgColor') render();
         });
     });
 
@@ -1270,6 +1362,7 @@
                 const x = LW + 2 + P + (k % COLS) * (T + G), iy = y + P + Math.floor(k / COLS) * (T + G);
                 ctx.save(); rr(ctx, x, iy, T, T, 10); ctx.clip();
                 const im = it.img && imgs.get(it.img);
+                const icol = it.img ? itemColor(list, it) : null;
                 if (im) {
                     const s = Math.max(T / im.naturalWidth, T / im.naturalHeight);
                     const w = im.naturalWidth * s, hh = im.naturalHeight * s;
@@ -1277,8 +1370,8 @@
                     ctx.drawImage(im, x + (T - w) / 2, iy + (T - hh) / 2, w, hh);
                     if (it.name && data.settings.names !== 'off') {
                         ctx.font = '600 13px ' + FONT; ctx.textAlign = 'center';
-                        ctx.fillStyle = it.color || 'rgba(15,12,25,.62)'; ctx.fillRect(x, iy + T - 20, T, 20);
-                        ctx.fillStyle = it.color ? textColorFor(it.color) : '#fff';
+                        ctx.fillStyle = icol || 'rgba(15,12,25,.62)'; ctx.fillRect(x, iy + T - 20, T, 20);
+                        ctx.fillStyle = icol ? textColorFor(icol) : '#fff';
                         ctx.fillText(wrapText(ctx, it.name, T - 6, 1)[0], x + T / 2, iy + T - 10);
                     }
                 } else {
@@ -1299,7 +1392,7 @@
                     ls2.forEach((t, i) => ctx.fillText(t, x + sw / 2 + T / 2, iy + T / 2 + (i - (ls2.length - 1) / 2) * 19));
                 }
                 ctx.restore();
-                if (it.img && it.color) { ctx.save(); rr(ctx, x + 1.5, iy + 1.5, T - 3, T - 3, 9); ctx.strokeStyle = it.color; ctx.lineWidth = 3; ctx.stroke(); ctx.restore(); }
+                if (icol) { ctx.save(); rr(ctx, x + 1.5, iy + 1.5, T - 3, T - 3, 9); ctx.strokeStyle = icol; ctx.lineWidth = 3; ctx.stroke(); ctx.restore(); }
             });
             y += h;
         });
@@ -1347,8 +1440,9 @@
         saveNow();
         try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) { }
         cleanupImages();
+        fillImageColors();
         if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => { });
-        window.__tlm = { data: () => data, cur, render, moveItem, ImageStore, renderExport, APP_VERSION, undo, intHslFor, hslToHex };
+        window.__tlm = { data: () => data, cur, render, moveItem, ImageStore, renderExport, APP_VERSION, undo, intHslFor, hslToHex, imageColorOf };
         document.body.dataset.ready = '1';
     }
     init();

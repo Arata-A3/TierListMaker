@@ -21,7 +21,7 @@
 <meta name="twitter:card" content="summary">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <script>try { const a = JSON.parse(localStorage.getItem('tierlistmaker_data') || '{}').settings.appearance; if (a === 'light' || a === 'dark') document.documentElement.dataset.theme = a; } catch (e) { }</script>
-<link rel="stylesheet" href="css/style.css?v=1.4">
+<link rel="stylesheet" href="css/style.css?v=1.5">
 </head>
 <body>
 <div id="app">
@@ -43,6 +43,7 @@
       <span class="tray-title">未分類<span class="tray-count" id="pool-count"></span></span>
       <div class="tray-actions">
         <button type="button" class="pill-btn" id="btn-add-image"><span data-icon="image-plus"></span>画像</button>
+        <button type="button" class="pill-btn" id="btn-add-folder"><span data-icon="folder-plus"></span>フォルダ</button>
         <button type="button" class="pill-btn" id="btn-add-text"><span data-icon="text-plus"></span>文字</button>
       </div>
     </div>
@@ -53,6 +54,7 @@
     <div class="tray-foot"><span id="version" class="version">v1.2</span></div>
   </section>
   <input type="file" id="file-images" accept="image/*" multiple hidden>
+  <input type="file" id="file-folder" webkitdirectory multiple hidden>
   <input type="file" id="file-backup" accept=".json,application/json" hidden>
 </div>
 
@@ -209,6 +211,18 @@
         <button type="button" data-v="round">丸ゴシック</button>
       </div>
     </div>
+    <div class="field"><span>画像を足すときの名前</span>
+      <div class="seg" id="set-file-names">
+        <button type="button" data-v="on">ファイル名</button>
+        <button type="button" data-v="off">付けない</button>
+      </div>
+    </div>
+    <div class="field"><span>画像のアイテムの色</span>
+      <div class="seg" id="set-img-color">
+        <button type="button" data-v="auto">画像から自動</button>
+        <button type="button" data-v="none">付けない</button>
+      </div>
+    </div>
     <div class="field"><span>データの書き出しと読み込み</span>
       <p class="muted small-note">ティア表は自動でこの端末に保存されます。ブラウザのデータを消すときや、別の端末で続けるときは書き出してください。</p>
       <div class="btn-row">
@@ -254,7 +268,7 @@
 
 <div id="drag-ghost" aria-hidden="true"></div>
 
-<script src="js/version-history.js?v=1.4"></script>
-<script src="js/app.js?v=1.4"></script>
+<script src="js/version-history.js?v=1.5"></script>
+<script src="js/app.js?v=1.5"></script>
 </body>
 </html>
