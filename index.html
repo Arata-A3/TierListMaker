@@ -21,7 +21,7 @@
 <meta name="twitter:card" content="summary">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <script>try { const a = JSON.parse(localStorage.getItem('tierlistmaker_data') || '{}').settings.appearance; if (a === 'light' || a === 'dark') document.documentElement.dataset.theme = a; } catch (e) { }</script>
-<link rel="stylesheet" href="css/style.css?v=1.5">
+<link rel="stylesheet" href="css/style.css?v=1.6">
 </head>
 <body>
 <div id="app">
@@ -249,6 +249,15 @@
   <div class="dlg-head"><h2 id="color-title">色</h2><button type="button" class="icon-btn dlg-close" aria-label="閉じる"><span data-icon="x"></span></button></div>
   <div class="dlg-body">
     <div class="cp-preview" id="cp-preview"></div>
+    <div class="seg" id="cp-mode">
+      <button type="button" data-v="one">1色</button>
+      <button type="button" data-v="grad">グラデーション</button>
+    </div>
+    <div class="seg cp-slot" id="cp-slot" hidden>
+      <button type="button" data-v="0"><i></i>1色目</button>
+      <button type="button" data-v="1"><i></i>2色目</button>
+    </div>
+    <div class="cp-sec" id="cp-dir-sec" hidden><h3>向き</h3><div class="cp-dirs" id="cp-dir"></div></div>
     <div class="cp-sec" id="cp-recent-sec"><h3>最近使った色</h3><div class="cp-swatches" id="cp-recent"></div></div>
     <div class="cp-sec" id="cp-others-sec"><h3>ほかと同じ色</h3><div class="cp-others" id="cp-others"></div></div>
     <div class="cp-sec"><h3>色の組み合わせの色</h3><div class="cp-swatches" id="cp-theme"></div></div>
@@ -268,7 +277,7 @@
 
 <div id="drag-ghost" aria-hidden="true"></div>
 
-<script src="js/version-history.js?v=1.5"></script>
-<script src="js/app.js?v=1.5"></script>
+<script src="js/version-history.js?v=1.6"></script>
+<script src="js/app.js?v=1.6"></script>
 </body>
 </html>

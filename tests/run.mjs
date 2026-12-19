@@ -224,6 +224,35 @@ await test('行の名前と色・行を足す・行を消す', async () => {
     assert(recent[0] === c, 'recent ' + recent);
 });
 
+await test('グラデーション: 行の色を 2 色にして向きを変える・画像にできる', async () => {
+    await click('#board .tier:nth-child(2) .tier-label');
+    await sleep(300);
+    await click('#row-color');
+    await sleep(300);
+    await click('#cp-mode [data-v="grad"]');
+    assert(await ev("!document.querySelector('#cp-dir-sec').hidden && !document.querySelector('#cp-slot').hidden"), 'grad ui hidden ' + await ev("JSON.stringify([...document.querySelectorAll('dialog[open]')].map(d => d.id)) + JSON.stringify(__tlm.cur().rows[1])"));
+    await click('#cp-theme button:nth-child(8)');
+    await click('#cp-dir [data-d="90"]');
+    await shot('03b-gradient');
+    let r = (await state()).rows[1];
+    assert(r.color2 === '#7fbfff' && r.gdir === 90, 'row ' + JSON.stringify(r));
+    const bg = await ev("document.querySelector('#board .tier:nth-child(2) .tier-label').style.background");
+    assert(bg.includes('linear-gradient(90deg'), 'bg ' + bg);
+    await click('#cp-mode [data-v="one"]');
+    r = (await state()).rows[1];
+    assert(r.color2 === null, 'not one ' + r.color2);
+    await click('#cp-mode [data-v="grad"]');
+    await click('#dlg-color .dlg-close');
+    await click('#dlg-row .dlg-close');
+    await open(false);
+    r = (await state()).rows[1];
+    assert(r.color2 && r.gdir === 90, 'not saved ' + JSON.stringify(r));
+    await click('#btn-export');
+    for (let i = 0; i < 30; i++) { await sleep(100); if (await ev("!!document.querySelector('#export-img').naturalWidth")) break; }
+    assert(await ev("document.querySelector('#export-img').naturalWidth > 1000"), 'export');
+    await click('#dlg-export .dlg-close');
+});
+
 await test('色の微調整: 開き直しても数値がずれない', async () => {
     const bad = await ev(`(() => { let bad = 0; for (let i = 0; i < 3000; i++) { const h = Math.floor(Math.random()*360), s = Math.floor(Math.random()*101), l = Math.floor(Math.random()*101); const hex = __tlm.hslToHex(h,s,l); const r = __tlm.intHslFor(hex); if (__tlm.hslToHex(r.h,r.s,r.l) !== hex) bad++; } return bad; })()`);
     assert(bad === 0, 'bad ' + bad);

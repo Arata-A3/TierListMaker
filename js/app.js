@@ -2,7 +2,7 @@
 (function () {
     'use strict';
 
-    const APP_VERSION = '1.5';
+    const APP_VERSION = '1.6';
     const STORE_KEY = 'tierlistmaker_data';
     const SAVE_VERSION = 1;
     const DB_NAME = 'tierlistmaker';
@@ -67,7 +67,19 @@
         return 0.299 * r + 0.587 * g + 0.114 * b;
     }
     function textColorFor(hex) { return lum(hex) > 150 ? '#1d1b26' : '#ffffff'; }
+    function mixHex(a, b) {
+        return '#' + [1, 3, 5].map((k) => Math.round((parseInt(a.slice(k, k + 2), 16) + parseInt(b.slice(k, k + 2), 16)) / 2).toString(16).padStart(2, '0')).join('');
+    }
+    // 2 色目があればグラデーション。dir は 1 色目から 2 色目へ向かう向き（0 = 上、45 ごとに時計回り）
+    const DIRS = [0, 45, 90, 135, 180, 225, 270, 315];
+    const DEFAULT_DIR = 135;
+    const normDir = (d) => (DIRS.includes(d) ? d : DEFAULT_DIR);
+    function paint(c1, c2, dir) { return c1 && c2 ? 'linear-gradient(' + normDir(dir) + 'deg, ' + c1 + ', ' + c2 + ')' : c1; }
+    function inkFor(c1, c2) { return textColorFor(c1 && c2 ? mixHex(c1, c2) : c1); }
     function rowColor(list, i) { return list.rows[i].color || paletteOf(list)[i % paletteOf(list).length]; }
+    function rowColor2(list, i) { return list.rows[i].color2 || null; }
+    function rowDir(list, i) { return normDir(list.rows[i].gdir); }
+    function itemColor2(list, item) { return itemColor(list, item) ? item.color2 || null : null; }
     function itemColor(list, item) {
         if (item.color) return item.color;
         if (item.img) return data.settings.imgColor === 'auto' ? item.ac || null : null;
@@ -122,7 +134,7 @@
 
     function makeList(title, preset, rowCount) {
         const rows = [];
-        for (let i = 0; i < rowCount; i++) rows.push({ id: uid(), label: presetLabel(preset, i), color: null, items: [] });
+        for (let i = 0; i < rowCount; i++) rows.push({ id: uid(), label: presetLabel(preset, i), color: null, color2: null, gdir: DEFAULT_DIR, items: [] });
         const now = Date.now();
         return { id: uid(), title: title || 'ティア表', preset, palette: 'classic', rows, pool: [], items: {}, nextAi: 0, created: now, updated: now };
     }
@@ -148,13 +160,13 @@
         Object.keys(items).forEach((id) => {
             const it = items[id];
             if (!it || typeof it !== 'object') return;
-            out.items[id] = { id, name: typeof it.name === 'string' ? it.name.slice(0, 60) : '', color: normHex(it.color), img: typeof it.img === 'string' ? it.img : null, ac: normHex(it.ac), ai: Number.isFinite(it.ai) ? it.ai : 0 };
+            out.items[id] = { id, name: typeof it.name === 'string' ? it.name.slice(0, 60) : '', color: normHex(it.color), color2: normHex(it.color2), gdir: normDir(it.gdir), img: typeof it.img === 'string' ? it.img : null, ac: normHex(it.ac), ai: Number.isFinite(it.ai) ? it.ai : 0 };
         });
         const seen = new Set();
         const keep = (arr) => (Array.isArray(arr) ? arr : []).filter((id) => out.items[id] && !seen.has(id) && seen.add(id));
         l.rows.slice(0, MAX_ROWS).forEach((r) => {
             if (!r || typeof r !== 'object') return;
-            out.rows.push({ id: typeof r.id === 'string' ? r.id : uid(), label: typeof r.label === 'string' ? r.label.slice(0, 40) : '', color: normHex(r.color), items: keep(r.items) });
+            out.rows.push({ id: typeof r.id === 'string' ? r.id : uid(), label: typeof r.label === 'string' ? r.label.slice(0, 40) : '', color: normHex(r.color), color2: normHex(r.color2), gdir: normDir(r.gdir), items: keep(r.items) });
         });
         out.pool = keep(l.pool);
         Object.keys(out.items).forEach((id) => { if (!seen.has(id)) out.pool.push(id); }); // どこにもないアイテムは未分類へ
@@ -357,7 +369,7 @@
         el.className = 'item';
         el.dataset.id = item.id;
         el.tabIndex = 0;
-        const col = itemColor(list, item);
+        const col = itemColor(list, item), col2 = itemColor2(list, item);
         const label = item.name || (item.img ? '画像' : '名前なし');
         el.setAttribute('aria-label', label);
         if (item.img) {
@@ -373,14 +385,14 @@
             if (item.name) {
                 const n = document.createElement('span');
                 n.className = 'name'; n.textContent = item.name;
-                if (col) { n.style.background = col; n.style.color = textColorFor(col); }
+                if (col) { n.style.background = paint(col, col2, item.gdir); n.style.color = inkFor(col, col2); }
                 el.appendChild(n);
             }
-            if (col) { el.classList.add('colored'); el.style.setProperty('--ic', col); }
+            if (col) { el.classList.add('colored'); el.style.setProperty('--ic', paint(col, col2, item.gdir)); }
         } else {
             el.classList.add('text', 'has-col');
-            el.style.setProperty('--col', col);
-            el.style.setProperty('--col-text', textColorFor(col));
+            el.style.setProperty('--col', paint(col, col2, item.gdir));
+            el.style.setProperty('--col-text', inkFor(col, col2));
             const n = document.createElement('span');
             n.className = 'tname'; n.textContent = item.name || '名前なし';
             if (!item.name) n.style.opacity = '.55';
@@ -399,8 +411,8 @@
             tr.className = 'tier'; tr.dataset.row = row.id;
             const lb = document.createElement('button');
             lb.type = 'button'; lb.className = 'tier-label';
-            const c = rowColor(list, i);
-            lb.style.background = c; lb.style.color = textColorFor(c);
+            const c = rowColor(list, i), c2 = rowColor2(list, i);
+            lb.style.background = paint(c, c2, row.gdir); lb.style.color = inkFor(c, c2);
             lb.textContent = row.label;
             if (row.label.length > 3) lb.classList.add('long');
             lb.setAttribute('aria-label', '行「' + (row.label || '名前なし') + '」の編集');
@@ -490,9 +502,9 @@
     function setSeg(seg, value, attr = 'v') {
         seg.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset[attr] === value)));
     }
-    function setSwatch(btn, color) {
+    function setSwatch(btn, color, color2, dir) {
         btn.classList.toggle('auto', !color);
-        btn.style.setProperty('--sw', color || 'transparent');
+        btn.style.setProperty('--sw', paint(color, color2, dir) || 'transparent');
     }
 
     // ---------- 行の編集 ----------
@@ -509,7 +521,7 @@
         if (i < 0) { closeDialog($('#dlg-row')); return; }
         const row = list.rows[i];
         $('#row-label').value = row.label;
-        setSwatch($('#row-color'), rowColor(list, i));
+        setSwatch($('#row-color'), rowColor(list, i), rowColor2(list, i), row.gdir);
         $('#row-up').disabled = i === 0;
         $('#row-down').disabled = i === list.rows.length - 1;
         $('#row-add-above').disabled = $('#row-add-below').disabled = list.rows.length >= MAX_ROWS;
@@ -529,9 +541,9 @@
         const row = list.rows[i];
         openColorPicker({
             title: '行「' + (row.label || '名前なし') + '」の色',
-            color: row.color, autoColor: paletteOf(list)[i % paletteOf(list).length],
+            color: row.color, color2: row.color2, dir: row.gdir, autoColor: paletteOf(list)[i % paletteOf(list).length],
             exclude: 'row:' + row.id,
-            apply: (c) => { undoOnce('row-color-' + row.id); row.color = c; touched(); render(); fillRowDialog(); },
+            apply: (c, c2, d) => { undoOnce('row-color-' + row.id); row.color = c; row.color2 = c2; row.gdir = d; touched(); render(); fillRowDialog(); },
         });
     });
     function swapRows(d) {
@@ -547,7 +559,7 @@
         const list = cur();
         if (list.rows.length >= MAX_ROWS) return null;
         pushUndo();
-        const row = { id: uid(), label: presetLabel(list.preset, list.rows.length), color: null, items: [] };
+        const row = { id: uid(), label: presetLabel(list.preset, list.rows.length), color: null, color2: null, gdir: DEFAULT_DIR, items: [] };
         list.rows.splice(index, 0, row);
         touched(); render();
         return row;
@@ -590,7 +602,7 @@
         const nameIn = $('#item-name');
         if (document.activeElement !== nameIn) nameIn.value = item.name;
         const col = itemColor(list, item);
-        setSwatch($('#item-color'), col);
+        setSwatch($('#item-color'), col, itemColor2(list, item), item.gdir);
         $('#item-color-note').textContent = item.color ? '' : (col ? '自動' : '色なし');
         $('#item-image').innerHTML = icon('image-plus') + (item.img ? '画像を変える' : '画像を付ける');
         $('#item-image-remove').hidden = !item.img;
@@ -599,7 +611,7 @@
         list.rows.forEach((r, i) => {
             const b = document.createElement('button');
             b.type = 'button'; b.textContent = r.label || '名前なし';
-            const c = rowColor(list, i); b.style.background = c; b.style.color = textColorFor(c);
+            const c = rowColor(list, i), c2 = rowColor2(list, i); b.style.background = paint(c, c2, r.gdir); b.style.color = inkFor(c, c2);
             if (where === r.id) b.setAttribute('aria-current', 'true');
             b.addEventListener('click', () => { pushUndo(); moveItem(item.id, r.id); touched(); render(); closeDialog($('#dlg-item')); });
             mv.appendChild(b);
@@ -621,9 +633,9 @@
         const list = cur(); const item = list.items[editItemId]; if (!item) return;
         openColorPicker({
             title: (item.name ? '「' + item.name + '」' : 'アイテム') + 'の色',
-            color: item.color, autoColor: itemColor(list, { ...item, color: null }),
+            color: item.color, color2: item.color2, dir: item.gdir, autoColor: itemColor(list, { ...item, color: null }),
             exclude: 'item:' + item.id,
-            apply: (c) => { undoOnce('item-color-' + item.id); item.color = c; touched(); render(); fillItemDialog(); },
+            apply: (c, c2, d) => { undoOnce('item-color-' + item.id); item.color = c; item.color2 = c2; item.gdir = d; touched(); render(); fillItemDialog(); },
         });
     });
     $('#item-image').addEventListener('click', () => $('#file-item-image').click());
@@ -667,7 +679,7 @@
 
     // ---------- アイテムを足す ----------
     function newItem(list, fields) {
-        const it = { id: uid(), name: '', color: null, img: null, ac: null, ai: list.nextAi++, ...fields };
+        const it = { id: uid(), name: '', color: null, color2: null, gdir: DEFAULT_DIR, img: null, ac: null, ai: list.nextAi++, ...fields };
         list.items[it.id] = it;
         list.pool.push(it.id);
         return it;
@@ -748,27 +760,27 @@
     $('#btn-add-folder').addEventListener('click', () => folderIn.click());
     folderIn.addEventListener('change', (e) => { const fs = [...e.target.files]; e.target.value = ''; addImageFiles(fs, { sort: true }); });
 
-    let textColor = null;
+    let textColor = null, textColor2 = null, textDir = DEFAULT_DIR;
     $('#btn-add-text').addEventListener('click', () => {
         $('#text-names').value = '';
-        setTextColor(textColor);
+        setTextColor(textColor, textColor2, textDir);
         openDialog($('#dlg-text'));
         setTimeout(() => $('#text-names').focus(), 50);
     });
-    function setTextColor(c) {
-        textColor = c;
-        setSwatch($('#text-color'), c);
+    function setTextColor(c, c2, d) {
+        textColor = c; textColor2 = c ? c2 || null : null; textDir = normDir(d);
+        setSwatch($('#text-color'), textColor, textColor2, textDir);
         $('#text-color-note').textContent = c ? '' : '自動で色分けします';
     }
     $('#text-color').addEventListener('click', () => {
-        openColorPicker({ title: '足すアイテムの色', color: textColor, autoColor: null, exclude: null, apply: (c) => setTextColor(c) });
+        openColorPicker({ title: '足すアイテムの色', color: textColor, color2: textColor2, dir: textDir, autoColor: null, exclude: null, apply: (c, c2, d) => setTextColor(c, c2, d) });
     });
     $('#btn-text-add').addEventListener('click', () => {
         const names = $('#text-names').value.split(/\r?\n/).map((s) => s.trim()).filter(Boolean).map((s) => s.slice(0, 60));
         if (!names.length) { toast('名前を書いてください'); return; }
         const list = cur();
         pushUndo();
-        names.forEach((name) => newItem(list, { name, color: textColor }));
+        names.forEach((name) => newItem(list, { name, color: textColor, color2: textColor2, gdir: textDir }));
         touched(); render();
         closeDialog($('#dlg-text'));
         requestAnimationFrame(() => { const t = $('#tray-scroll'); t.scrollTop = t.scrollHeight; });
@@ -827,7 +839,7 @@
             const open = document.createElement('button');
             open.type = 'button'; open.className = 'list-open';
             const mini = document.createElement('span'); mini.className = 'list-mini';
-            l.rows.slice(0, 6).forEach((r, i) => { const s = document.createElement('i'); s.style.background = rowColor(l, i); s.style.width = Math.min(100, 30 + r.items.length * 14) + '%'; mini.appendChild(s); });
+            l.rows.slice(0, 6).forEach((r, i) => { const s = document.createElement('i'); s.style.background = paint(rowColor(l, i), rowColor2(l, i), r.gdir); s.style.width = Math.min(100, 30 + r.items.length * 14) + '%'; mini.appendChild(s); });
             const meta = document.createElement('span'); meta.className = 'list-meta';
             const nm = document.createElement('span'); nm.className = 'list-name'; nm.textContent = l.title || 'ティア表';
             if (l.id === data.currentId) { const t = document.createElement('span'); t.className = 'current-tag'; t.textContent = '表示中'; nm.appendChild(t); }
@@ -999,30 +1011,45 @@
     });
 
     // ---------- 色選びパネル ----------
-    let cp = null; // { opts, orig, current, adjusted }
+    let cp = null; // { opts, orig: [1色目, 2色目], cur: [1色目, 2色目], slot: 今いじっている色 0|1, hsl, adjusted }
     const cpDlg = $('#dlg-color');
     function openColorPicker(opts) {
-        cp = { opts, orig: opts.color, current: opts.color, adjusted: false };
+        const pair = [opts.color || null, opts.color ? opts.color2 || null : null];
+        if (!opts.color && opts.color2 && opts.autoColor) pair[1] = opts.color2;
+        const d = normDir(opts.dir);
+        cp = { opts, orig: [...pair], cur: [...pair], dir: d, origDir: d, slot: 0, adjusted: false };
         $('#color-title').textContent = opts.title;
-        const hsl = intHslFor(opts.color || opts.autoColor || '#7f7fff');
-        cp.hsl = hsl;
+        cp.hsl = intHslFor(effAt(0) || '#7f7fff');
         renderPicker();
         openDialog(cpDlg);
     }
-    function effective() { return cp.current || cp.opts.autoColor || null; }
+    const effAt = (k) => (k === 0 ? cp.cur[0] || cp.opts.autoColor || null : cp.cur[1]);
+    const isGrad = () => !!cp.cur[1];
+    function applyCp() { cp.opts.apply(cp.cur[0], cp.cur[1], cp.dir); }
+    function setSlot(k) { cp.slot = k; cp.hsl = intHslFor(effAt(k) || '#7f7fff'); }
     function renderPicker() {
         const list = cur();
-        const eff = effective();
+        const e0 = effAt(0), grad = isGrad(), eff = effAt(cp.slot);
         const pv = $('#cp-preview');
-        pv.style.setProperty('--cur', eff || 'transparent');
-        pv.style.color = eff ? textColorFor(eff) : 'var(--muted)';
-        pv.textContent = cp.current ? cp.current : (eff ? '自動' : '色なし');
+        pv.style.background = paint(e0, cp.cur[1], cp.dir) || 'transparent';
+        pv.style.color = e0 ? inkFor(e0, cp.cur[1]) : 'var(--muted)';
+        pv.textContent = grad ? (cp.cur[0] || '自動') + ' → ' + cp.cur[1] : (cp.cur[0] ? cp.cur[0] : (e0 ? '自動' : '色なし'));
+        setSeg($('#cp-mode'), grad ? 'grad' : 'one');
+        const slots = $('#cp-slot');
+        slots.hidden = !grad;
+        slots.querySelectorAll('button').forEach((b) => {
+            const k = Number(b.dataset.v);
+            b.setAttribute('aria-pressed', String(cp.slot === k));
+            b.querySelector('i').style.background = effAt(k) || 'transparent';
+        });
+        $('#cp-dir-sec').hidden = !grad;
+        $('#cp-dir').querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(Number(b.dataset.d) === cp.dir)));
         const mk = (box, colors) => {
             box.textContent = '';
             colors.forEach((c) => {
                 const b = document.createElement('button');
                 b.type = 'button'; b.style.setProperty('--sw', c); b.setAttribute('aria-label', c);
-                b.setAttribute('aria-pressed', String(cp.current === c));
+                b.setAttribute('aria-pressed', String(cp.cur[cp.slot] === c));
                 b.addEventListener('click', () => pickColor(c, true));
                 box.appendChild(b);
             });
@@ -1030,31 +1057,27 @@
         mk($('#cp-recent'), data.recentColors);
         $('#cp-recent-sec').hidden = !data.recentColors.length;
         mk($('#cp-theme'), paletteOf(list));
-        // ほかの項目と同じ色
+        // ほかの項目と同じ色（2 色のものは 2 色とも写す）
         const others = [];
         const seen = new Set();
-        list.rows.forEach((r, i) => {
-            if ('row:' + r.id === cp.opts.exclude) return;
-            const c = rowColor(list, i); const k = c + '|' + r.label;
-            if (!seen.has(k)) { seen.add(k); others.push({ name: r.label || '名前なし', color: c }); }
-        });
-        Object.values(list.items).forEach((it) => {
-            if (!it.color || 'item:' + it.id === cp.opts.exclude) return;
-            const k = it.color + '|' + it.name;
-            if (!seen.has(k)) { seen.add(k); others.push({ name: it.name || 'アイテム', color: it.color }); }
-        });
+        const addOther = (name, c1, c2, d) => { c2 = c2 || null; d = normDir(d); const k = c1 + '|' + (c2 ? c2 + '|' + d : '') + '|' + name; if (!seen.has(k)) { seen.add(k); others.push({ name, c1, c2, d }); } };
+        list.rows.forEach((r, i) => { if ('row:' + r.id !== cp.opts.exclude) addOther(r.label || '名前なし', rowColor(list, i), rowColor2(list, i), r.gdir); });
+        Object.values(list.items).forEach((it) => { if (it.color && 'item:' + it.id !== cp.opts.exclude) addOther(it.name || 'アイテム', it.color, it.color2, it.gdir); });
         const ob = $('#cp-others'); ob.textContent = '';
         others.forEach((o) => {
             const b = document.createElement('button');
-            b.type = 'button'; b.style.setProperty('--sw', o.color);
-            b.setAttribute('aria-pressed', String(cp.current === o.color));
+            b.type = 'button'; b.style.setProperty('--sw', paint(o.c1, o.c2, o.d));
+            b.setAttribute('aria-pressed', String(cp.cur[0] === o.c1 && cp.cur[1] === o.c2 && (!o.c2 || cp.dir === o.d)));
             b.innerHTML = '<i></i><span></span>'; b.querySelector('span').textContent = o.name;
-            b.addEventListener('click', () => pickColor(o.color, true));
+            b.addEventListener('click', () => {
+                cp.cur = [o.c1, o.c2]; if (o.c2) cp.dir = o.d; applyCp(); addRecent(o.c1);
+                cp.adjusted = false; closeDialog(cpDlg);
+            });
             ob.appendChild(b);
         });
         $('#cp-others-sec').hidden = !others.length;
-        $('#cp-auto').disabled = cp.current === null;
-        $('#cp-revert').disabled = cp.current === cp.orig;
+        $('#cp-auto').disabled = cp.slot === 1 || cp.cur[0] === null;
+        $('#cp-revert').disabled = cp.cur[0] === cp.orig[0] && cp.cur[1] === cp.orig[1] && cp.dir === cp.origDir;
         $('#cp-native').value = eff || '#7f7fff';
         renderSliders();
     }
@@ -1077,14 +1100,48 @@
             if (document.activeElement !== inp) inp.value = cp.hsl[ch];
         });
     }
+    // close: 1 色のときは選んだら閉じる。グラデーションのときは続けてもう 1 色を選べるように開いたまま
     function pickColor(c, close) {
         c = c ? normHex(c) : null;
-        cp.current = c;
-        cp.opts.apply(c);
+        if (cp.slot === 1 && !c) return;
+        cp.cur[cp.slot] = c;
+        applyCp();
         if (c) { addRecent(c); cp.hsl = intHslFor(c); }
-        if (close) { cp.adjusted = false; closeDialog(cpDlg); return; }
+        if (close && !isGrad()) { cp.adjusted = false; closeDialog(cpDlg); return; }
+        if (!c) cp.hsl = intHslFor(effAt(0) || '#7f7fff');
         renderPicker();
     }
+    $('#cp-mode').addEventListener('click', (e) => {
+        const b = e.target.closest('button'); if (!b) return;
+        if (b.dataset.v === 'grad' && !isGrad()) {
+            const base = effAt(0) || hslToHex(cp.hsl.h, cp.hsl.s, cp.hsl.l);
+            if (!effAt(0)) cp.cur[0] = base;
+            const h = intHslFor(base);
+            cp.cur[1] = hslToHex((h.h + 50) % 360, h.s, h.l);
+            setSlot(1);
+        } else if (b.dataset.v === 'one' && isGrad()) {
+            cp.cur[1] = null;
+            setSlot(0);
+        } else return;
+        applyCp(); renderPicker();
+    });
+    const dirBox = $('#cp-dir');
+    DIRS.forEach((d) => {
+        const b = document.createElement('button');
+        b.type = 'button'; b.dataset.d = String(d);
+        b.setAttribute('aria-label', ['上', '右上', '右', '右下', '下', '左下', '左', '左上'][DIRS.indexOf(d)] + 'へ');
+        b.innerHTML = icon('arrow-up');
+        b.firstChild.style.transform = 'rotate(' + d + 'deg)';
+        dirBox.appendChild(b);
+    });
+    dirBox.addEventListener('click', (e) => {
+        const b = e.target.closest('button'); if (!b) return;
+        cp.dir = Number(b.dataset.d); applyCp(); renderPicker();
+    });
+    $('#cp-slot').addEventListener('click', (e) => {
+        const b = e.target.closest('button'); if (!b) return;
+        setSlot(Number(b.dataset.v)); renderPicker();
+    });
     function addRecent(c) {
         data.recentColors = [c, ...data.recentColors.filter((x) => x !== c)].slice(0, 8);
         saveSoon();
@@ -1097,8 +1154,8 @@
         cp.hsl = { ...cp.hsl, [ch]: v };
         const hex = hslToHex(cp.hsl.h, cp.hsl.s, cp.hsl.l);
         hslMemo.set(hex, { ...cp.hsl });
-        cp.current = hex; cp.adjusted = true;
-        cp.opts.apply(hex);
+        cp.cur[cp.slot] = hex; cp.adjusted = true;
+        applyCp();
         renderPicker();
         if (commit) saveSoon();
     }
@@ -1134,18 +1191,18 @@
     });
     $('#cp-native').addEventListener('input', (e) => {
         const c = normHex(e.target.value); if (!c) return;
-        cp.current = c; cp.hsl = intHslFor(c); cp.opts.apply(c); renderPicker();
+        cp.cur[cp.slot] = c; cp.hsl = intHslFor(c); applyCp(); renderPicker();
     });
     $('#cp-native').addEventListener('change', (e) => { const c = normHex(e.target.value); if (c) pickColor(c, false); });
     $('#cp-auto').addEventListener('click', () => pickColor(null, true));
     $('#cp-revert').addEventListener('click', () => {
-        cp.current = cp.orig; cp.adjusted = false;
-        cp.opts.apply(cp.orig);
-        cp.hsl = intHslFor(cp.orig || cp.opts.autoColor || '#7f7fff');
+        cp.cur = [...cp.orig]; cp.dir = cp.origDir; cp.adjusted = false;
+        applyCp();
+        setSlot(0);
         renderPicker();
     });
     cpDlg.addEventListener('close', () => {
-        if (cp && cp.adjusted && cp.current) addRecent(cp.current);
+        if (cp && cp.adjusted && cp.cur[cp.slot]) addRecent(cp.cur[cp.slot]);
         cp = null;
     });
 
@@ -1318,6 +1375,15 @@
         ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r);
         ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
     }
+    // 2 色目があれば、CSS の linear-gradient と同じ向きと長さのグラデーション
+    function fillOf(ctx, x, y, w, h, c1, c2, dir) {
+        if (!c2) return c1;
+        const a = normDir(dir) * Math.PI / 180, vx = Math.sin(a), vy = -Math.cos(a);
+        const half = Math.abs(w / 2 * vx) + Math.abs(h / 2 * vy), cx = x + w / 2, cy = y + h / 2;
+        const g = ctx.createLinearGradient(cx - vx * half, cy - vy * half, cx + vx * half, cy + vy * half);
+        g.addColorStop(0, c1); g.addColorStop(1, c2);
+        return g;
+    }
     async function renderExport(includePool) {
         const list = cur();
         const S = 2, T = 88, G = 6, P = 6, LW = 108, COLS = 8;
@@ -1331,7 +1397,7 @@
         const ids = imageIdsOf(list);
         const imgs = new Map();
         await Promise.all(ids.map(async (id) => { const u = ImageStore.urls.get(id); if (u) { try { imgs.set(id, await loadImageEl(u)); } catch (e) { } } }));
-        const rows = list.rows.map((r, i) => ({ label: r.label, color: rowColor(list, i), items: r.items }));
+        const rows = list.rows.map((r, i) => ({ label: r.label, color: rowColor(list, i), color2: rowColor2(list, i), dir: r.gdir, items: r.items }));
         if (includePool && list.pool.length) rows.push({ label: '未分類', color: dark ? '#3a3848' : '#d9d6e4', items: list.pool, pool: true });
         const W = LW + P * 2 + COLS * T + (COLS - 1) * G + 4;
         const heights = rows.map((r) => P * 2 + Math.max(1, Math.ceil(r.items.length / COLS)) * (T + G) - G);
@@ -1349,9 +1415,9 @@
         rows.forEach((r, ri) => {
             const h = heights[ri];
             y += 2;
-            ctx.fillStyle = r.color; ctx.fillRect(2, y, LW, h);
+            ctx.fillStyle = fillOf(ctx, 2, y, LW, h, r.color, r.color2, r.dir); ctx.fillRect(2, y, LW, h);
             ctx.fillStyle = CELL; ctx.fillRect(LW + 2, y, W - LW - 4, h);
-            ctx.fillStyle = r.pool ? FG : textColorFor(r.color);
+            ctx.fillStyle = r.pool ? FG : inkFor(r.color, r.color2);
             ctx.textAlign = 'center';
             const fs = r.label.length > 3 ? 17 : 30;
             ctx.font = '700 ' + fs + 'px ' + FONT;
@@ -1362,7 +1428,7 @@
                 const x = LW + 2 + P + (k % COLS) * (T + G), iy = y + P + Math.floor(k / COLS) * (T + G);
                 ctx.save(); rr(ctx, x, iy, T, T, 10); ctx.clip();
                 const im = it.img && imgs.get(it.img);
-                const icol = it.img ? itemColor(list, it) : null;
+                const icol = it.img ? itemColor(list, it) : null, icol2 = it.img ? itemColor2(list, it) : null;
                 if (im) {
                     const s = Math.max(T / im.naturalWidth, T / im.naturalHeight);
                     const w = im.naturalWidth * s, hh = im.naturalHeight * s;
@@ -1370,21 +1436,22 @@
                     ctx.drawImage(im, x + (T - w) / 2, iy + (T - hh) / 2, w, hh);
                     if (it.name && data.settings.names !== 'off') {
                         ctx.font = '600 13px ' + FONT; ctx.textAlign = 'center';
-                        ctx.fillStyle = icol || 'rgba(15,12,25,.62)'; ctx.fillRect(x, iy + T - 20, T, 20);
-                        ctx.fillStyle = icol ? textColorFor(icol) : '#fff';
+                        ctx.fillStyle = icol ? fillOf(ctx, x, iy, T, T, icol, icol2, it.gdir) : 'rgba(15,12,25,.62)'; ctx.fillRect(x, iy + T - 20, T, 20);
+                        ctx.fillStyle = icol ? inkFor(icol, icol2) : '#fff';
                         ctx.fillText(wrapText(ctx, it.name, T - 6, 1)[0], x + T / 2, iy + T - 10);
                     }
                 } else {
-                    const col = itemColor(list, it) || '#888888';
+                    const col = itemColor(list, it) || '#888888', col2 = itemColor2(list, it);
+                    const cfill = fillOf(ctx, x, iy, T, T, col, col2, it.gdir);
                     const sw = STRIP ? 8 : 0;
                     if (STRIP) {
                         ctx.fillStyle = LINE; ctx.fillRect(x, iy, T, T);
                         ctx.fillStyle = CARD; ctx.fillRect(x + 1, iy + 1, T - 2, T - 2);
-                        ctx.fillStyle = col; ctx.fillRect(x, iy, sw, T);
+                        ctx.fillStyle = cfill; ctx.fillRect(x, iy, sw, T);
                         ctx.fillStyle = FG;
                     } else {
-                        ctx.fillStyle = col; ctx.fillRect(x, iy, T, T);
-                        ctx.fillStyle = textColorFor(col);
+                        ctx.fillStyle = cfill; ctx.fillRect(x, iy, T, T);
+                        ctx.fillStyle = inkFor(col, col2);
                     }
                     ctx.textAlign = 'center';
                     ctx.font = '700 16px ' + FONT;
@@ -1392,7 +1459,7 @@
                     ls2.forEach((t, i) => ctx.fillText(t, x + sw / 2 + T / 2, iy + T / 2 + (i - (ls2.length - 1) / 2) * 19));
                 }
                 ctx.restore();
-                if (icol) { ctx.save(); rr(ctx, x + 1.5, iy + 1.5, T - 3, T - 3, 9); ctx.strokeStyle = icol; ctx.lineWidth = 3; ctx.stroke(); ctx.restore(); }
+                if (icol) { ctx.save(); rr(ctx, x + 1.5, iy + 1.5, T - 3, T - 3, 9); ctx.strokeStyle = fillOf(ctx, x, iy, T, T, icol, icol2, it.gdir); ctx.lineWidth = 3; ctx.stroke(); ctx.restore(); }
             });
             y += h;
         });
