@@ -344,6 +344,8 @@ if (SHOTS) {
     await viewport(390, 844, true); await sleep(200); await shot('11-dark');
     await ev("document.documentElement.dataset.theme = 'light'; true");
     await click('#btn-settings'); await sleep(100); await shot('12-light-settings');
+    await click('#dlg-settings .dlg-close'); await ev("document.documentElement.dataset.theme = 'dark'; true");
+    await click('#version'); await sleep(500); await shot('13-version-history');
 }
 
 ws.close(); chrome.kill(); server.close();
