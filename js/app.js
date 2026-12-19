@@ -2,7 +2,7 @@
 (function () {
     'use strict';
 
-    const APP_VERSION = '1.8';
+    const APP_VERSION = '1.9';
     const STORE_KEY = 'tierlistmaker_data';
     const SAVE_VERSION = 1;
     const DB_NAME = 'tierlistmaker';
@@ -513,6 +513,8 @@
     $('#confirm-no').addEventListener('click', () => closeDialog($('#dlg-confirm')));
     $('#dlg-confirm').addEventListener('close', () => { if (confirmResolve) confirmResolve(false); confirmResolve = null; });
 
+    // 日本語入力の変換を確定する Enter は除く
+    const isEnter = (e) => e.key === 'Enter' && !e.isComposing && e.keyCode !== 229;
     function setSeg(seg, value, attr = 'v') {
         seg.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset[attr] === value)));
     }
@@ -549,7 +551,7 @@
         list.rows[i].label = e.target.value.slice(0, 40);
         touched(); render();
     });
-    $('#row-label').addEventListener('keydown', (e) => { if (e.key === 'Enter') closeDialog($('#dlg-row')); });
+    $('#row-label').addEventListener('keydown', (e) => { if (isEnter(e)) closeDialog($('#dlg-row')); });
     $('#row-color').addEventListener('click', () => {
         const list = cur(); const i = rowIndex(); if (i < 0) return;
         const row = list.rows[i];
@@ -642,7 +644,7 @@
         item.name = e.target.value.slice(0, 60);
         touched(); render(); fillItemDialog();
     });
-    $('#item-name').addEventListener('keydown', (e) => { if (e.key === 'Enter') closeDialog($('#dlg-item')); });
+    $('#item-name').addEventListener('keydown', (e) => { if (isEnter(e)) closeDialog($('#dlg-item')); });
     $('#item-color').addEventListener('click', () => {
         const list = cur(); const item = list.items[editItemId]; if (!item) return;
         openColorPicker({
@@ -830,7 +832,7 @@
         cur().title = e.target.value.slice(0, 60);
         touched(); render();
     });
-    $('#title-input').addEventListener('keydown', (e) => { if (e.key === 'Enter') closeDialog($('#dlg-title')); });
+    $('#title-input').addEventListener('keydown', (e) => { if (isEnter(e)) closeDialog($('#dlg-title')); });
     $('#title-preset').addEventListener('click', (e) => {
         const b = e.target.closest('button'); if (!b) return;
         const list = cur();
@@ -1188,7 +1190,7 @@
         });
         const fix = () => { const v = Number(inp.value); if (inp.value !== '' && Number.isFinite(v)) setChannel(ch, Math.max(0, Math.min(ch === 'h' ? 359 : 100, v)), true); inp.value = cp.hsl[ch]; };
         inp.addEventListener('change', fix);
-        inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); fix(); inp.blur(); } });
+        inp.addEventListener('keydown', (e) => { if (isEnter(e)) { e.preventDefault(); fix(); inp.blur(); } });
         it.querySelectorAll('[data-step]').forEach((b) => {
             const step = Number(b.dataset.step);
             let t1 = 0, t2 = 0;

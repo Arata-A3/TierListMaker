@@ -392,6 +392,23 @@ await test('壊れた保存でも起動できる', async () => {
     assert(await ev("localStorage.getItem('tierlistmaker_data_corrupted') === '{broken'"), 'corrupted not kept');
 });
 
+await test('日本語入力: 変換を確定する Enter で名前の欄が閉じない', async () => {
+    for (const [btn, inp, dlg] of [['#btn-title', '#title-input', '#dlg-title'], ['#board .tier:first-child .tier-label', '#row-label', '#dlg-row']]) {
+        await click(btn); await sleep(300);
+        await click(inp);
+        await ev(`document.querySelector('${inp}').select(); true`);
+        await send('Input.imeSetComposition', { text: 'にほんご', selectionStart: 4, selectionEnd: 4 });
+        await send('Input.dispatchKeyEvent', { type: 'rawKeyDown', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 229, nativeVirtualKeyCode: 229 });
+        await send('Input.insertText', { text: '日本語' });
+        await sleep(150);
+        const r = await ev(`[document.querySelector('${inp}').value, document.querySelector('${dlg}').open]`);
+        assert(r[0] === '日本語' && r[1], inp + ' ' + r);
+        await send('Input.dispatchKeyEvent', { type: 'rawKeyDown', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13, nativeVirtualKeyCode: 13 });
+        await sleep(100);
+        assert(!(await ev(`document.querySelector('${dlg}').open`)), inp + ' not closed by Enter');
+    }
+});
+
 if (SHOTS) {
     await open();
     await addText(['りんご', 'みかん', 'ぶどう', 'もも', 'バナナ', 'いちご', 'メロン']);
