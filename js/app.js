@@ -2,7 +2,7 @@
 (function () {
     'use strict';
 
-    const APP_VERSION = '1.9';
+    const APP_VERSION = '1.10';
     const STORE_KEY = 'tierlistmaker_data';
     const SAVE_VERSION = 1;
     const DB_NAME = 'tierlistmaker';
@@ -37,6 +37,8 @@
         share: '<path d="M12 3v13"/><path d="M7 8l5-5 5 5"/><path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/>',
         palette: '<path d="M12 22a10 10 0 1 1 10-10c0 2.2-1.8 3.5-4 3.5h-2a2 2 0 0 0-1.5 3.3A2 2 0 0 1 12 22z"/><circle cx="7.5" cy="10.5" r="1"/><circle cx="10.5" cy="7" r="1"/><circle cx="15" cy="7.5" r="1"/>',
         'folder-plus': '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M12 10v6M9 13h6"/>',
+        'check-square': '<rect x="3" y="3" width="18" height="18" rx="3"/><path d="M8 12l3 3 5-6"/>',
+        check: '<path d="M5 12l5 5 9-10"/>',
         sparkle: '<path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/>',
     };
     function icon(name) {
@@ -430,7 +432,13 @@
             lb.textContent = row.label;
             if (row.label.length > 3) lb.classList.add('long');
             lb.setAttribute('aria-label', '行「' + (row.label || '名前なし') + '」の編集');
-            lb.addEventListener('click', () => openRowDialog(row.id));
+            lb.addEventListener('click', () => {
+                if (!selecting) { openRowDialog(row.id); return; }
+                // 選ぶモードでは、その行のアイテムを全部選ぶ（全部選んであれば外す）
+                const all = row.items.length && row.items.every((id) => selected.has(id));
+                row.items.forEach((id) => (all ? selected.delete(id) : selected.add(id)));
+                applySelection();
+            });
             const items = document.createElement('div');
             items.className = 'items'; items.dataset.row = row.id;
             row.items.forEach((id) => items.appendChild(createItemEl(list, list.items[id])));
@@ -442,7 +450,89 @@
         $('#pool-count').textContent = list.pool.length ? String(list.pool.length) : '';
         $('#pool-empty').hidden = list.pool.length > 0 || Object.keys(list.items).length > 0;
         $('#btn-add-row').disabled = list.rows.length >= MAX_ROWS;
+        applySelection();
     }
+
+    // ---------- 選んでまとめて動かす ----------
+    let selecting = false;
+    const selected = new Set();
+    function selectedInOrder(list) {
+        return [...list.rows.flatMap((r) => r.items), ...list.pool].filter((id) => selected.has(id));
+    }
+    function applySelection() {
+        const list = cur();
+        [...selected].forEach((id) => { if (!list.items[id]) selected.delete(id); });
+        document.querySelectorAll('#board .item, #pool .item').forEach((el) => {
+            const on = selected.has(el.dataset.id);
+            el.classList.toggle('selected', on);
+            el.setAttribute('aria-selected', String(on));
+            const mark = el.querySelector(':scope > .sel-mark');
+            if (on && !mark) { const m = document.createElement('span'); m.className = 'sel-mark'; m.innerHTML = icon('check'); el.appendChild(m); }
+            else if (!on && mark) mark.remove();
+        });
+        const bar = $('#select-bar');
+        bar.hidden = !selecting;
+        $('#btn-select').setAttribute('aria-pressed', String(selecting));
+        document.body.classList.toggle('selecting', selecting);
+        if (!selecting) return;
+        const n = selected.size;
+        $('#sel-count').textContent = n ? n + ' 個を選択中' : 'アイテムを押して選びます';
+        $('#sel-clear').disabled = !n;
+        const mv = $('#sel-move'); mv.textContent = '';
+        const chip = (label, rowId, style) => {
+            const b = document.createElement('button');
+            b.type = 'button'; b.textContent = label; b.disabled = !n;
+            if (style) { b.style.background = style[0]; b.style.color = style[1]; } else b.className = 'pool-chip';
+            b.addEventListener('click', () => moveSelectedTo(rowId));
+            mv.appendChild(b);
+        };
+        list.rows.forEach((r, i) => { const c = rowColor(list, i), c2 = rowColor2(list, i); chip(r.label || '名前なし', r.id, [paint(c, c2, r.gdir), inkFor(c, c2)]); });
+        chip('未分類', 'pool');
+    }
+    function setSelecting(on) {
+        selecting = on;
+        if (!on) selected.clear();
+        applySelection();
+    }
+    function toggleSelect(id) {
+        if (selected.has(id)) selected.delete(id); else selected.add(id);
+        applySelection();
+    }
+    // ids を toRow の index の位置へ、並びを保ったまま移す（index は ids を除いた並びでの位置）
+    function moveItems(ids, toRow, index) {
+        const list = cur();
+        const to = containerArr(list, toRow); if (!to) return;
+        const set = new Set(ids);
+        list.pool = list.pool.filter((x) => !set.has(x));
+        list.rows.forEach((r) => { r.items = r.items.filter((x) => !set.has(x)); });
+        const arr = containerArr(list, toRow);
+        if (index == null || index > arr.length) index = arr.length;
+        arr.splice(index, 0, ...ids);
+    }
+    const layoutKey = () => { const l = cur(); return JSON.stringify([l.rows.map((r) => r.items), l.pool]); };
+    // 並びが変わったときだけ元に戻すに積む
+    function commitMove(fn) {
+        const snap = JSON.stringify(cur()), before = layoutKey();
+        fn();
+        if (layoutKey() === before) return false;
+        undoStack.push(snap);
+        if (undoStack.length > 40) undoStack.shift();
+        undoKey = null; updateUndoBtn();
+        touched();
+        return true;
+    }
+    function moveSelectedTo(rowId) {
+        const list = cur();
+        const ids = selectedInOrder(list); if (!ids.length) return;
+        commitMove(() => moveItems(ids, rowId));
+        selected.clear();
+        render();
+        const name = rowId === 'pool' ? '未分類' : '「' + (list.rows.find((r) => r.id === rowId).label || '名前なし') + '」';
+        toast(ids.length + ' 個を' + name + 'へ動かしました');
+    }
+    $('#btn-select').addEventListener('click', () => setSelecting(!selecting));
+    $('#sel-done').addEventListener('click', () => setSelecting(false));
+    $('#sel-clear').addEventListener('click', () => { selected.clear(); applySelection(); });
 
     function containerArr(list, rowId) {
         if (rowId === 'pool') return list.pool;
@@ -878,6 +968,7 @@
     async function switchList(id) {
         if (id !== data.currentId) {
             data.currentId = id;
+            selecting = false; selected.clear();
             undoStack.length = 0; updateUndoBtn();
             saveSoon();
             await ImageStore.preload(imageIdsOf(cur()));
@@ -1234,7 +1325,7 @@
         const el = e.target.closest('#board .item, #pool .item');
         if (!el || drag) return;
         if (e.pointerType === 'mouse' && e.button !== 0) return;
-        press = { id: el.dataset.id, el, pointerId: e.pointerId, type: e.pointerType, x0: e.clientX, y0: e.clientY, timer: 0, moved: false };
+        press = { id: el.dataset.id, el, pointerId: e.pointerId, type: e.pointerType, x0: e.clientX, y0: e.clientY, timer: 0, moved: false, mod: e.ctrlKey || e.metaKey || e.shiftKey };
         if (e.pointerType === 'mouse' || e.pointerType === 'pen') {
             e.preventDefault(); // 文字の選択を始めない
         } else {
@@ -1257,7 +1348,9 @@
         if (!press || (e && e.pointerId !== press.pointerId)) return;
         const p = press;
         cancelPress();
-        if (!cancelled && e) openItemDialog(p.id);
+        if (cancelled || !e) return;
+        if (selecting || p.mod) { if (!selecting) selecting = true; toggleSelect(p.id); }
+        else openItemDialog(p.id);
     }
     window.addEventListener('pointerup', (e) => endPointer(e, false));
     window.addEventListener('pointercancel', (e) => endPointer(e, true));
@@ -1278,16 +1371,28 @@
         press = null;
         const rect = p.el.getBoundingClientRect();
         const list = cur();
+        // 選ぶモードでは、押したアイテムも選んで、選んだものをまとめて動かす
+        if (selecting && !selected.has(p.id)) { selected.add(p.id); applySelection(); }
+        const ids = selecting ? selectedInOrder(list) : [p.id];
+        const els = new Set(ids.map((id) => document.querySelector('#board .item[data-id="' + CSS.escape(id) + '"], #pool .item[data-id="' + CSS.escape(id) + '"]')).filter(Boolean));
+        const countBadge = () => { const c = document.createElement('span'); c.className = 'drag-count'; c.textContent = String(ids.length); return c; };
         const ph = createItemEl(list, list.items[p.id]);
         ph.classList.add('placeholder'); ph.tabIndex = -1; ph.dataset.ph = '1';
+        if (ids.length > 1) ph.appendChild(countBadge());
         p.el.parentNode.insertBefore(ph, p.el);
-        p.el.style.display = 'none';
+        els.forEach((el) => { el.style.display = 'none'; });
         ghost.textContent = '';
-        const g = createItemEl(list, list.items[p.id]);
-        ghost.appendChild(g);
+        if (ids.length > 1) {
+            const st = document.createElement('div'); st.className = 'stack';
+            const other = list.items[ids.find((id) => id !== p.id)];
+            const u = createItemEl(list, other); u.classList.add('under');
+            const g = createItemEl(list, list.items[p.id]); g.classList.add('top');
+            st.append(u, g, countBadge());
+            ghost.appendChild(st);
+        } else ghost.appendChild(createItemEl(list, list.items[p.id]));
         ghost.classList.add('on');
         document.body.classList.add('dragging');
-        drag = { id: p.id, el: p.el, ph, pointerId: p.pointerId, offX: p.x0 - rect.left, offY: p.y0 - rect.top, x, y, raf: 0, lastT: performance.now() };
+        drag = { id: p.id, ids, el: p.el, els, ph, pointerId: p.pointerId, offX: p.x0 - rect.left, offY: p.y0 - rect.top, x, y, raf: 0, lastT: performance.now() };
         if (p.type === 'touch' && navigator.vibrate) { try { navigator.vibrate(12); } catch (err) { } }
         moveDrag();
         drag.raf = requestAnimationFrame(autoScroll);
@@ -1310,7 +1415,7 @@
         document.querySelectorAll('.items.drop-target').forEach((b) => { if (b !== box) b.classList.remove('drop-target'); });
         if (!box) return;
         box.classList.add('drop-target');
-        const kids = [...box.children].filter((c) => c !== drag.ph && c !== drag.el);
+        const kids = [...box.children].filter((c) => c !== drag.ph && !drag.els.has(c));
         let before = null;
         for (const c of kids) {
             const r = c.getBoundingClientRect();
@@ -1345,16 +1450,8 @@
         const box = d.ph.parentNode;
         if (!cancelled && box) {
             const toRow = box.dataset.row;
-            const idx = [...box.children].filter((c) => c !== d.el).indexOf(d.ph);
-            const list = cur();
-            const fromRow = whereIs(list, d.id);
-            const fromArr = containerArr(list, fromRow);
-            const same = fromRow === toRow && fromArr.indexOf(d.id) === idx;
-            if (!same) {
-                pushUndo();
-                moveItem(d.id, toRow, idx);
-                touched();
-            }
+            const idx = [...box.children].filter((c) => !d.els.has(c)).indexOf(d.ph);
+            if (commitMove(() => moveItems(d.ids, toRow, idx)) && selecting) selected.clear();
         }
         render();
     }
@@ -1366,8 +1463,11 @@
             e.preventDefault(); undo(); return;
         }
         if ((e.key === 'Enter' || e.key === ' ') && e.target.classList && e.target.classList.contains('item') && e.target.closest('#board, #pool')) {
-            e.preventDefault(); openItemDialog(e.target.dataset.id);
+            e.preventDefault();
+            if (selecting) toggleSelect(e.target.dataset.id); else openItemDialog(e.target.dataset.id);
+            return;
         }
+        if (e.key === 'Escape' && selecting && !document.querySelector('dialog[open]')) setSelecting(false);
     });
     $('#btn-undo').addEventListener('click', undo);
 
@@ -1527,7 +1627,7 @@
         cleanupImages();
         fillImageColors();
         if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => { });
-        window.__tlm = { data: () => data, cur, render, moveItem, ImageStore, renderExport, APP_VERSION, undo, intHslFor, hslToHex, imageColorOf };
+        window.__tlm = { data: () => data, cur, render, moveItem, selected, ImageStore, renderExport, APP_VERSION, undo, intHslFor, hslToHex, imageColorOf };
         document.body.dataset.ready = '1';
     }
     init();

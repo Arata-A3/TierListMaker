@@ -21,13 +21,14 @@
 <meta name="twitter:card" content="summary">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <script>try { const a = JSON.parse(localStorage.getItem('tierlistmaker_data') || '{}').settings.appearance; if (a === 'light' || a === 'dark') document.documentElement.dataset.theme = a; } catch (e) { }</script>
-<link rel="stylesheet" href="css/style.css?v=1.9">
+<link rel="stylesheet" href="css/style.css?v=1.10">
 </head>
 <body>
 <div id="app">
   <header class="topbar">
     <button type="button" class="icon-btn" id="btn-lists" aria-label="ティア表の一覧"><span data-icon="menu"></span></button>
     <button type="button" class="title-btn" id="btn-title"><span id="list-title">ティア表</span><span data-icon="pencil" class="title-pen"></span></button>
+    <button type="button" class="icon-btn" id="btn-select" aria-label="選んでまとめて動かす" title="選んでまとめて動かす" aria-pressed="false"><span data-icon="check-square"></span></button>
     <button type="button" class="icon-btn" id="btn-undo" aria-label="元に戻す" title="元に戻す (Ctrl+Z)" disabled><span data-icon="undo"></span></button>
     <button type="button" class="icon-btn" id="btn-export" aria-label="画像で保存"><span data-icon="image-down"></span></button>
     <button type="button" class="icon-btn" id="btn-settings" aria-label="設定"><span data-icon="gear"></span></button>
@@ -37,6 +38,15 @@
     <div id="board"></div>
     <button type="button" class="add-row-btn" id="btn-add-row"><span data-icon="plus"></span>行を足す</button>
   </main>
+
+  <section id="select-bar" aria-label="選んだアイテム" hidden>
+    <div class="sel-head">
+      <span class="sel-count" id="sel-count"></span>
+      <button type="button" class="pill-btn small" id="sel-clear">選択を外す</button>
+      <button type="button" class="pill-btn small primary" id="sel-done">完了</button>
+    </div>
+    <div class="sel-move"><span class="sel-move-label">動かす先</span><div class="move-chips" id="sel-move"></div></div>
+  </section>
 
   <section id="tray" aria-label="未分類のアイテム">
     <div class="tray-head">
@@ -277,7 +287,7 @@
 
 <div id="drag-ghost" aria-hidden="true"></div>
 
-<script src="js/version-history.js?v=1.9"></script>
-<script src="js/app.js?v=1.9"></script>
+<script src="js/version-history.js?v=1.10"></script>
+<script src="js/app.js?v=1.10"></script>
 </body>
 </html>

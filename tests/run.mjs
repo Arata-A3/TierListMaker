@@ -409,6 +409,77 @@ await test('日本語入力: 変換を確定する Enter で名前の欄が閉�
     }
 });
 
+await test('まとめて動かす: 選んで行へ・選んでドラッグ・行の名前で全部選ぶ', async () => {
+    await open();
+    await viewport(390, 844, true); await sleep(100);
+    await addText(['い', 'ろ', 'は', 'に', 'ほ']);
+    const names = (s, arr) => arr.map((id) => s.items[id].name).join();
+    await tap(await center('#btn-select'));
+    assert(!(await ev("document.querySelector('#select-bar').hidden")), 'bar hidden');
+    // タップで選ぶ（編集は開かない）
+    await tap(await center('#pool .item:nth-child(1)'));
+    await tap(await center('#pool .item:nth-child(3)'));
+    assert(!(await ev("document.querySelector('#dlg-item').open")), 'dialog opened');
+    assert(await ev("document.querySelectorAll('#pool .item.selected').length") === 2, 'selected');
+    await shot('20-select');
+    await tap(await center('#sel-move button:nth-child(2)')); // A へ
+    let s = await state();
+    assert(names(s, s.rows[1].items) === 'い,は', 'A ' + names(s, s.rows[1].items));
+    assert(names(s, s.pool) === 'ろ,に,ほ', 'pool ' + names(s, s.pool));
+    assert(await ev('__tlm.selected.size') === 0, 'not cleared');
+    // 選んで長押しドラッグ: ろ・ほ を S へ
+    await tap(await center('#pool .item:nth-child(1)'));
+    await tap(await center('#pool .item:nth-child(3)'));
+    {
+        const a0 = await center('#pool .item:nth-child(3)'), b0 = await center('#board .tier:nth-child(1) .items');
+        await send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: a0.x, y: a0.y }] }); await sleep(350);
+        for (let i = 1; i <= 10; i++) { await send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: a0.x + (b0.x - a0.x) * i / 10, y: a0.y + (b0.y - a0.y) * i / 10 }] }); await sleep(16); }
+        await shot('21-group-drag');
+        await send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await sleep(120);
+    }
+    s = await state();
+    assert(names(s, s.rows[0].items) === 'ろ,ほ', 'S ' + names(s, s.rows[0].items));
+    assert(names(s, s.pool) === 'に', 'pool2 ' + names(s, s.pool));
+    // 元に戻すで 1 回分戻る
+    await click('#btn-undo'); await sleep(100);
+    s = await state();
+    assert(s.rows[0].items.length === 0 && s.pool.length === 3, 'undo ' + JSON.stringify(s.pool));
+    // 行の名前で A を全部選び、未分類の先頭へドラッグ
+    await tap(await center('#board .tier:nth-child(2) .tier-label'));
+    assert(!(await ev("document.querySelector('#dlg-row').open")), 'row dialog opened');
+    assert(await ev('__tlm.selected.size') === 2, 'row select ' + await ev('__tlm.selected.size'));
+    const b = await ev("(() => { const r = document.querySelector('#pool .item').getBoundingClientRect(); return { x: r.left + 6, y: r.top + r.height / 2 }; })()");
+    await touchDrag(await center('#board .tier:nth-child(2) .item'), b, 350);
+    s = await state();
+    assert(names(s, s.pool) === 'い,は,ろ,に,ほ', 'pool3 ' + names(s, s.pool));
+    assert(s.rows[1].items.length === 0, 'A left');
+    // 完了で選ぶモードを抜け、タップで編集が開く
+    await tap(await center('#sel-done'));
+    assert(await ev("document.querySelector('#select-bar').hidden"), 'bar shown');
+    await tap(await center('#pool .item'));
+    assert(await ev("document.querySelector('#dlg-item').open"), 'dialog not opened');
+    await click('#dlg-item .dlg-close');
+});
+
+await test('まとめて動かす: PC は Ctrl+クリックで選び、マウスでまとめてドラッグ', async () => {
+    await viewport(1280, 800, false); await sleep(100);
+    const p1 = await center('#pool .item:nth-child(1)'), p2 = await center('#pool .item:nth-child(2)');
+    for (const p of [p1, p2]) {
+        await send('Input.dispatchMouseEvent', { type: 'mousePressed', x: p.x, y: p.y, button: 'left', clickCount: 1, modifiers: 2 });
+        await send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: p.x, y: p.y, button: 'left', clickCount: 1, modifiers: 2 });
+        await sleep(60);
+    }
+    assert(await ev("document.body.classList.contains('selecting') && __tlm.selected.size === 2"), 'ctrl select');
+    const b = await center('#board .tier:nth-child(3) .items');
+    await mouseDrag(await center('#pool .item:nth-child(1)'), b);
+    const s = await state();
+    assert(s.rows[2].items.map((id) => s.items[id].name).join() === 'い,は', 'B ' + s.rows[2].items.map((id) => s.items[id].name));
+    await send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
+    await sleep(80);
+    assert(!(await ev("document.body.classList.contains('selecting')")), 'esc');
+    await viewport(390, 844, true); await sleep(100);
+});
+
 if (SHOTS) {
     await open();
     await addText(['りんご', 'みかん', 'ぶどう', 'もも', 'バナナ', 'いちご', 'メロン']);
