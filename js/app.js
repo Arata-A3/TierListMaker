@@ -2,7 +2,7 @@
 (function () {
     'use strict';
 
-    const APP_VERSION = '1.10';
+    const APP_VERSION = '1.11';
     const STORE_KEY = 'tierlistmaker_data';
     const SAVE_VERSION = 1;
     const DB_NAME = 'tierlistmaker';
@@ -476,8 +476,10 @@
         document.body.classList.toggle('selecting', selecting);
         if (!selecting) return;
         const n = selected.size;
-        $('#sel-count').textContent = n ? n + ' 個を選択中' : 'アイテムを押して選びます';
+        const total = Object.keys(list.items).length;
+        $('#sel-count').textContent = n ? n + ' 個を選択中' : '押して選びます';
         $('#sel-clear').disabled = !n;
+        $('#sel-all').disabled = !total || n === total;
         const mv = $('#sel-move'); mv.textContent = '';
         const chip = (label, rowId, style) => {
             const b = document.createElement('button');
@@ -533,6 +535,21 @@
     $('#btn-select').addEventListener('click', () => setSelecting(!selecting));
     $('#sel-done').addEventListener('click', () => setSelecting(false));
     $('#sel-clear').addEventListener('click', () => { selected.clear(); applySelection(); });
+    function selectAll() {
+        const list = cur();
+        if (!selecting) selecting = true;
+        Object.keys(list.items).forEach((id) => selected.add(id));
+        applySelection();
+    }
+    $('#sel-all').addEventListener('click', selectAll);
+    // 選ぶモードでは「未分類」を押すと未分類を全部選ぶ（全部選んであれば外す）
+    $('#pool-title').addEventListener('click', () => {
+        if (!selecting) return;
+        const ids = cur().pool;
+        const all = ids.length && ids.every((id) => selected.has(id));
+        ids.forEach((id) => (all ? selected.delete(id) : selected.add(id)));
+        applySelection();
+    });
 
     function containerArr(list, rowId) {
         if (rowId === 'pool') return list.pool;
@@ -1466,6 +1483,9 @@
             e.preventDefault();
             if (selecting) toggleSelect(e.target.dataset.id); else openItemDialog(e.target.dataset.id);
             return;
+        }
+        if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === 'a' && !/^(INPUT|TEXTAREA)$/.test(tag) && !document.querySelector('dialog[open]') && Object.keys(cur().items).length) {
+            e.preventDefault(); selectAll(); return;
         }
         if (e.key === 'Escape' && selecting && !document.querySelector('dialog[open]')) setSelecting(false);
     });

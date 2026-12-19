@@ -480,6 +480,24 @@ await test('まとめて動かす: PC は Ctrl+クリックで選び、マウス
     await viewport(390, 844, true); await sleep(100);
 });
 
+await test('全部選ぶ: ボタン・未分類の名前・Ctrl+A', async () => {
+    const total = await ev('Object.keys(__tlm.cur().items).length');
+    await tap(await center('#btn-select'));
+    await tap(await center('#sel-all'));
+    assert(await ev('__tlm.selected.size') === total, 'all ' + await ev('__tlm.selected.size'));
+    assert(await ev("document.querySelector('#sel-all').disabled"), 'all not disabled');
+    await shot('22-select-all');
+    await tap(await center('#sel-clear'));
+    await tap(await center('#pool-title'));
+    const s = await state();
+    assert(await ev('__tlm.selected.size') === s.pool.length && s.pool.length > 0, 'pool select');
+    await tap(await center('#sel-done'));
+    await send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'a', code: 'KeyA', windowsVirtualKeyCode: 65, modifiers: 2 });
+    await sleep(80);
+    assert(await ev(`document.body.classList.contains('selecting') && __tlm.selected.size === ${total}`), 'ctrl+a');
+    await tap(await center('#sel-done'));
+});
+
 if (SHOTS) {
     await open();
     await addText(['りんご', 'みかん', 'ぶどう', 'もも', 'バナナ', 'いちご', 'メロン']);
