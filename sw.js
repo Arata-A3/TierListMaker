@@ -1,5 +1,5 @@
 // オフラインで開けるようにする。ページ類はネットワーク優先で、つながらないときだけ保存分を使う。
-const CACHE = 'tierlistmaker-v14';
+const CACHE = 'tierlistmaker-v15';
 const FILES = ['./', 'index.html', 'css/style.css', 'js/app.js', 'js/version-history.js', 'version.json', 'manifest.webmanifest', 'icon.svg', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png'];
 
 self.addEventListener('install', (e) => {

@@ -2,7 +2,7 @@
 (function () {
     'use strict';
 
-    const APP_VERSION = '1.13';
+    const APP_VERSION = '1.14';
     const STORE_KEY = 'tierlistmaker_data';
     const SAVE_VERSION = 1;
     const DB_NAME = 'tierlistmaker';
@@ -488,6 +488,7 @@
             const ids = r ? r.items : [];
             const all = ids.length > 0 && ids.every((id) => selected.has(id));
             b.textContent = all ? '行を外す' : '行を選ぶ';
+            b.classList.toggle('on', all);
             b.disabled = !ids.length;
             b.setAttribute('aria-label', '行「' + ((r && r.label) || '名前なし') + '」のアイテムを' + (all ? '全部外す' : '全部選ぶ'));
         });

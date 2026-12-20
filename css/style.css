@@ -84,7 +84,8 @@ button { font: inherit; color: inherit; touch-action: manipulation; }
 }
 .icon-btn:hover { background: var(--panel2); }
 .icon-btn:disabled { opacity: .35; cursor: default; background: none; }
-.icon-btn .ic { width: 22px; height: 22px; vertical-align: 0; }
+.icon-btn .ic { width: 22px; height: 22px; vertical-align: 0; display: block; }
+.icon-btn > span { display: block; }
 .icon-btn.mini { width: 34px; height: 34px; }
 .icon-btn.mini .ic { width: 18px; height: 18px; }
 .title-btn {
@@ -112,9 +113,11 @@ button { font: inherit; color: inherit; touch-action: manipulation; }
 body.selecting .tier-label { padding-bottom: 30px; }
 body.selecting .tier-all {
     display: block; position: absolute; left: 5px; bottom: 5px; width: calc(var(--tile) + 8px); height: 24px; padding: 0;
-    border: none; border-radius: 999px; background: rgba(15, 12, 25, .55); color: #fff; font-size: 12px; font-weight: 700; cursor: pointer;
+    border: none; border-radius: 999px; background: rgba(15, 12, 25, .82); color: #fff; font-size: 12px; font-weight: 700; cursor: pointer;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, .3);
 }
-body.selecting .tier-all:disabled { opacity: .35; cursor: default; }
+body.selecting .tier-all.on { background: var(--accent); color: var(--accent-text); }
+body.selecting .tier-all:disabled { background: rgba(15, 12, 25, .45); color: rgba(255, 255, 255, .8); box-shadow: none; cursor: default; }
 .tier-all:focus-visible { outline: 3px solid var(--accent); outline-offset: 1px; }
 .tier-label:focus-visible { outline: 3px solid var(--accent); outline-offset: -3px; }
 
