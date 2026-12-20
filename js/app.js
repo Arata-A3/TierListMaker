@@ -2,7 +2,7 @@
 (function () {
     'use strict';
 
-    const APP_VERSION = '1.12';
+    const APP_VERSION = '1.13';
     const STORE_KEY = 'tierlistmaker_data';
     const SAVE_VERSION = 1;
     const DB_NAME = 'tierlistmaker';
@@ -437,7 +437,7 @@
                 // 選ぶモードでは、その行のアイテムを全部選ぶ（全部選んであれば外す）
                 toggleGroup(row.items);
             });
-            // 選ぶモードのときだけ見える「全部」ボタン
+            // 選ぶモードのときだけ見える「行を選ぶ」ボタン
             const ab = document.createElement('button');
             ab.type = 'button'; ab.className = 'tier-all'; ab.dataset.row = row.id;
             ab.addEventListener('click', () => toggleGroup(row.items));
@@ -487,7 +487,7 @@
             const r = list.rows.find((x) => x.id === b.dataset.row);
             const ids = r ? r.items : [];
             const all = ids.length > 0 && ids.every((id) => selected.has(id));
-            b.textContent = all ? '外す' : '全部';
+            b.textContent = all ? '行を外す' : '行を選ぶ';
             b.disabled = !ids.length;
             b.setAttribute('aria-label', '行「' + ((r && r.label) || '名前なし') + '」のアイテムを' + (all ? '全部外す' : '全部選ぶ'));
         });

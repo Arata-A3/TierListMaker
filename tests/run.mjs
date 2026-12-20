@@ -503,7 +503,7 @@ await test('全部選ぶ: すべて・未分類・行・Ctrl+A', async () => {
     assert(await ev(`document.querySelector('#board .tier:nth-child(1) .tier-all').offsetParent !== null`), 'row btn hidden');
     await tap(await center(rb));
     assert(await ev('__tlm.selected.size') === s.rows[ri].items.length, 'row btn ' + await ev('__tlm.selected.size'));
-    assert(await ev(`document.querySelector('${rb}').textContent`) === '外す', 'row btn label');
+    assert(await ev(`document.querySelector('${rb}').textContent`) === '行を外す', 'row btn label');
     await shot('23-select-row');
     await tap(await center(rb));
     assert(await ev('__tlm.selected.size') === 0, 'row btn off');
