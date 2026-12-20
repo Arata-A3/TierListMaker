@@ -21,7 +21,7 @@
 <meta name="twitter:card" content="summary">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <script>try { const a = JSON.parse(localStorage.getItem('tierlistmaker_data') || '{}').settings.appearance; if (a === 'light' || a === 'dark') document.documentElement.dataset.theme = a; } catch (e) { }</script>
-<link rel="stylesheet" href="css/style.css?v=1.11">
+<link rel="stylesheet" href="css/style.css?v=1.12">
 </head>
 <body>
 <div id="app">
@@ -42,10 +42,10 @@
   <section id="select-bar" aria-label="選んだアイテム" hidden>
     <div class="sel-head">
       <span class="sel-count" id="sel-count"></span>
-      <button type="button" class="pill-btn small" id="sel-all">全部選ぶ</button>
       <button type="button" class="pill-btn small" id="sel-clear">全部外す</button>
       <button type="button" class="pill-btn small primary" id="sel-done">完了</button>
     </div>
+    <div class="sel-pick"><span class="sel-move-label">まとめて選ぶ</span><button type="button" class="pill-btn small" id="sel-pool">未分類を全部</button><button type="button" class="pill-btn small" id="sel-all">すべて選ぶ</button></div>
     <div class="sel-move"><span class="sel-move-label">動かす先</span><div class="move-chips" id="sel-move"></div></div>
   </section>
 
@@ -288,7 +288,7 @@
 
 <div id="drag-ghost" aria-hidden="true"></div>
 
-<script src="js/version-history.js?v=1.11"></script>
-<script src="js/app.js?v=1.11"></script>
+<script src="js/version-history.js?v=1.12"></script>
+<script src="js/app.js?v=1.12"></script>
 </body>
 </html>

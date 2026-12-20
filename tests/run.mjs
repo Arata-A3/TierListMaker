@@ -480,7 +480,7 @@ await test('まとめて動かす: PC は Ctrl+クリックで選び、マウス
     await viewport(390, 844, true); await sleep(100);
 });
 
-await test('全部選ぶ: ボタン・未分類の名前・Ctrl+A', async () => {
+await test('全部選ぶ: すべて・未分類・行・Ctrl+A', async () => {
     const total = await ev('Object.keys(__tlm.cur().items).length');
     await tap(await center('#btn-select'));
     await tap(await center('#sel-all'));
@@ -491,11 +491,28 @@ await test('全部選ぶ: ボタン・未分類の名前・Ctrl+A', async () => 
     await tap(await center('#pool-title'));
     const s = await state();
     assert(await ev('__tlm.selected.size') === s.pool.length && s.pool.length > 0, 'pool select');
+    await tap(await center('#sel-clear'));
+    await tap(await center('#sel-pool'));
+    assert(await ev('__tlm.selected.size') === s.pool.length, 'pool button');
+    assert(await ev("document.querySelector('#sel-pool').disabled"), 'pool not disabled');
+    // 行の「全部」でその行だけ選び、もう一度押すと外す
+    await tap(await center('#sel-clear'));
+    const ri = s.rows.findIndex((r) => r.items.length > 0);
+    assert(ri >= 0, 'no row items');
+    const rb = `#board .tier:nth-child(${ri + 1}) .tier-all`;
+    assert(await ev(`document.querySelector('#board .tier:nth-child(1) .tier-all').offsetParent !== null`), 'row btn hidden');
+    await tap(await center(rb));
+    assert(await ev('__tlm.selected.size') === s.rows[ri].items.length, 'row btn ' + await ev('__tlm.selected.size'));
+    assert(await ev(`document.querySelector('${rb}').textContent`) === '外す', 'row btn label');
+    await shot('23-select-row');
+    await tap(await center(rb));
+    assert(await ev('__tlm.selected.size') === 0, 'row btn off');
     await tap(await center('#sel-done'));
     await send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'a', code: 'KeyA', windowsVirtualKeyCode: 65, modifiers: 2 });
     await sleep(80);
     assert(await ev(`document.body.classList.contains('selecting') && __tlm.selected.size === ${total}`), 'ctrl+a');
     await tap(await center('#sel-done'));
+    assert(await ev("document.querySelector('#board .tier-all').offsetParent === null"), 'row btn shown');
 });
 
 if (SHOTS) {

@@ -2,7 +2,7 @@
 (function () {
     'use strict';
 
-    const APP_VERSION = '1.11';
+    const APP_VERSION = '1.12';
     const STORE_KEY = 'tierlistmaker_data';
     const SAVE_VERSION = 1;
     const DB_NAME = 'tierlistmaker';
@@ -435,14 +435,16 @@
             lb.addEventListener('click', () => {
                 if (!selecting) { openRowDialog(row.id); return; }
                 // 選ぶモードでは、その行のアイテムを全部選ぶ（全部選んであれば外す）
-                const all = row.items.length && row.items.every((id) => selected.has(id));
-                row.items.forEach((id) => (all ? selected.delete(id) : selected.add(id)));
-                applySelection();
+                toggleGroup(row.items);
             });
+            // 選ぶモードのときだけ見える「全部」ボタン
+            const ab = document.createElement('button');
+            ab.type = 'button'; ab.className = 'tier-all'; ab.dataset.row = row.id;
+            ab.addEventListener('click', () => toggleGroup(row.items));
             const items = document.createElement('div');
             items.className = 'items'; items.dataset.row = row.id;
             row.items.forEach((id) => items.appendChild(createItemEl(list, list.items[id])));
-            tr.append(lb, items);
+            tr.append(lb, ab, items);
             board.appendChild(tr);
         });
         pool.textContent = '';
@@ -480,6 +482,15 @@
         $('#sel-count').textContent = n ? n + ' 個を選択中' : '押して選びます';
         $('#sel-clear').disabled = !n;
         $('#sel-all').disabled = !total || n === total;
+        $('#sel-pool').disabled = !list.pool.length || list.pool.every((id) => selected.has(id));
+        document.querySelectorAll('#board .tier-all').forEach((b) => {
+            const r = list.rows.find((x) => x.id === b.dataset.row);
+            const ids = r ? r.items : [];
+            const all = ids.length > 0 && ids.every((id) => selected.has(id));
+            b.textContent = all ? '外す' : '全部';
+            b.disabled = !ids.length;
+            b.setAttribute('aria-label', '行「' + ((r && r.label) || '名前なし') + '」のアイテムを' + (all ? '全部外す' : '全部選ぶ'));
+        });
         const mv = $('#sel-move'); mv.textContent = '';
         const chip = (label, rowId, style) => {
             const b = document.createElement('button');
@@ -494,6 +505,12 @@
     function setSelecting(on) {
         selecting = on;
         if (!on) selected.clear();
+        applySelection();
+    }
+    // ids を全部選ぶ（全部選んであれば外す）
+    function toggleGroup(ids) {
+        const all = ids.length && ids.every((id) => selected.has(id));
+        ids.forEach((id) => (all ? selected.delete(id) : selected.add(id)));
         applySelection();
     }
     function toggleSelect(id) {
@@ -542,14 +559,9 @@
         applySelection();
     }
     $('#sel-all').addEventListener('click', selectAll);
+    $('#sel-pool').addEventListener('click', () => { cur().pool.forEach((id) => selected.add(id)); applySelection(); });
     // 選ぶモードでは「未分類」を押すと未分類を全部選ぶ（全部選んであれば外す）
-    $('#pool-title').addEventListener('click', () => {
-        if (!selecting) return;
-        const ids = cur().pool;
-        const all = ids.length && ids.every((id) => selected.has(id));
-        ids.forEach((id) => (all ? selected.delete(id) : selected.add(id)));
-        applySelection();
-    });
+    $('#pool-title').addEventListener('click', () => { if (selecting) toggleGroup(cur().pool); });
 
     function containerArr(list, rowId) {
         if (rowId === 'pool') return list.pool;
